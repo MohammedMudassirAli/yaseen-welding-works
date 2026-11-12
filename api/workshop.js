@@ -1,6 +1,5 @@
 // Vercel Serverless Function: /api/workshop
 // Handles saving customer quote leads, updating quote statuses, and managing Admin portfolio projects.
-// Works out of the box on Vercel, and upgrades to persistent storage when Upstash Redis / Vercel KV is connected.
 
 let memoryStore = {
   quotes: [
@@ -34,12 +33,12 @@ let memoryStore = {
   customProjects: []
 };
 
-const ADMIN_PIN = process.env.ADMIN_PIN || '2580';
+const env = globalThis.process?.env || {};
+const ADMIN_PIN = env.ADMIN_PIN || '2580';
 
-// Read from Vercel KV / Upstash Redis if configured, otherwise use in-memory store
 async function readDatabase() {
-  const kvUrl = process.env.KV_REST_API_URL;
-  const kvToken = process.env.KV_REST_API_TOKEN;
+  const kvUrl = env.KV_REST_API_URL;
+  const kvToken = env.KV_REST_API_TOKEN;
   if (kvUrl && kvToken) {
     try {
       const res = await fetch(`${kvUrl}/get/yaseen_workshop_data`, {
@@ -56,11 +55,10 @@ async function readDatabase() {
   return memoryStore;
 }
 
-// Write to Vercel KV / Upstash Redis if configured, otherwise update in-memory store
 async function writeDatabase(newData) {
   memoryStore = newData;
-  const kvUrl = process.env.KV_REST_API_URL;
-  const kvToken = process.env.KV_REST_API_TOKEN;
+  const kvUrl = env.KV_REST_API_URL;
+  const kvToken = env.KV_REST_API_TOKEN;
   if (kvUrl && kvToken) {
     try {
       await fetch(`${kvUrl}/set/yaseen_workshop_data`, {
@@ -78,7 +76,6 @@ async function writeDatabase(newData) {
 }
 
 export default async function handler(req, res) {
-  // CORS headers for local and live domain requests
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-pin');
@@ -90,73 +87,75 @@ export default async function handler(req, res) {
   try {
     const db = await readDatabase();
 
-    // 1. GET: Fetch all quote leads & custom portfolio projects
+    // 1. GET: Load all quote leads & custom portfolio projects
     if (req.method === 'GET') {
       return res.status(200).json({
         ok: true,
-        persistent: Boolean(process.env.KV_REST_API_URL),
+        persistent: Boolean(env.KV_REST_API_URL),
         quotes: db.quotes || [],
         customProjects: db.customProjects || []
       });
     }
 
-    // 2. POST: Submit a new customer quote OR add a new Admin gallery project
+    // 2. POST: Save a new customer quote OR add a new Admin gallery project
     if (req.method === 'POST') {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
 
-      // Customer submits a new quote
-      if (body.action === 'create_quote') {
-        if (!body.quote || !body.quote.name || !body.quote.phone) {
-          return res.status(400).json({ ok: false, error: 'Name and phone are required.' });
-        }
-        db.quotes = [body.quote, ...(db.quotes || [])];
-        await writeDatabase(db);
-        return res.status(201).json({ ok: true, quote: body.quote });
-      }
-
-      // Admin publishes a new project to gallery
       if (body.action === 'create_project') {
-        if (req.headers['x-admin-pin'] !== ADMIN_PIN) {
+        const pin = req.headers['x-admin-pin'];
+        if (pin !== ADMIN_PIN) {
           return res.status(401).json({ ok: false, error: 'Unauthorized Admin PIN' });
         }
-        db.customProjects = [body.project, ...(db.customProjects || [])];
-        await writeDatabase(db);
-        return res.status(201).json({ ok: true, project: body.project });
+        const updatedProjects = [body.project, ...(db.customProjects || [])];
+        await writeDatabase({ ...db, customProjects: updatedProjects });
+        return res.status(201).json({ ok: true, customProjects: updatedProjects });
       }
 
-      return res.status(400).json({ ok: false, error: 'Unknown POST action' });
+      if (body.action === 'create_quote' && body.quote) {
+        const updatedQuotes = [body.quote, ...(db.quotes || [])];
+        await writeDatabase({ ...db, quotes: updatedQuotes });
+        return res.status(201).json({ ok: true, quotes: updatedQuotes });
+      }
+
+      return res.status(400).json({ ok: false, error: 'Invalid POST payload' });
     }
 
-    // 3. PATCH: Admin updates quote lead status ('New' | 'In Progress' | 'Completed')
+    // 3. PATCH: Update quote status (New -> In Progress -> Completed)
     if (req.method === 'PATCH') {
-      if (req.headers['x-admin-pin'] !== ADMIN_PIN) {
+      const pin = req.headers['x-admin-pin'];
+      if (pin !== ADMIN_PIN) {
         return res.status(401).json({ ok: false, error: 'Unauthorized Admin PIN' });
       }
-      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-      db.quotes = (db.quotes || []).map((q) =>
+      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+      const updatedQuotes = (db.quotes || []).map((q) =>
         q.referenceId === body.referenceId ? { ...q, status: body.status } : q
       );
-      await writeDatabase(db);
-      return res.status(200).json({ ok: true });
+      await writeDatabase({ ...db, quotes: updatedQuotes });
+      return res.status(200).json({ ok: true, quotes: updatedQuotes });
     }
 
-    // 4. DELETE: Admin deletes a quote lead or custom gallery project
+    // 4. DELETE: Remove a quote lead or custom gallery project
     if (req.method === 'DELETE') {
-      if (req.headers['x-admin-pin'] !== ADMIN_PIN) {
+      const pin = req.headers['x-admin-pin'];
+      if (pin !== ADMIN_PIN) {
         return res.status(401).json({ ok: false, error: 'Unauthorized Admin PIN' });
       }
-      const { type, id } = req.query;
-      if (type === 'quote') {
-        db.quotes = (db.quotes || []).filter((q) => q.referenceId !== id);
-      } else if (type === 'project') {
-        db.customProjects = (db.customProjects || []).filter((p) => String(p.id) !== String(id));
+      const { type, id } = req.query || {};
+      if (type === 'project') {
+        const updatedProjects = (db.customProjects || []).filter(
+          (p) => String(p.id) !== String(id)
+        );
+        await writeDatabase({ ...db, customProjects: updatedProjects });
+        return res.status(200).json({ ok: true, customProjects: updatedProjects });
       }
-      await writeDatabase(db);
-      return res.status(200).json({ ok: true });
+      const updatedQuotes = (db.quotes || []).filter((q) => q.referenceId !== id);
+      await writeDatabase({ ...db, quotes: updatedQuotes });
+      return res.status(200).json({ ok: true, quotes: updatedQuotes });
     }
 
-    return res.status(405).json({ ok: false, error: 'Method not allowed' });
+    return res.status(405).json({ ok: false, error: 'Method Not Allowed' });
   } catch (error) {
-    return res.status(500).json({ ok: false, error: error.message || 'Server error' });
+    console.error('Workshop API Error:', error);
+    return res.status(500).json({ ok: false, error: 'Internal Server Error' });
   }
 }
