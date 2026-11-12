@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+/* Smooth scrolling across all section navigation links */
+html {
+scroll-behavior: smooth;
+}
