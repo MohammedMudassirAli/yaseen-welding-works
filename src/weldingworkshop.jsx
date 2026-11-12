@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   Flame,
   Phone,
@@ -33,7 +33,10 @@ import {
   Mail,
   Bot,
   Sparkles,
-  Loader2
+  Loader2,
+  RefreshCw,
+  Cloud,
+  CloudOff
 } from 'lucide-react';
 
 /**
@@ -64,15 +67,16 @@ const ProjectPhoto = ({ imageUrl, title, fallbackType }) => {
   );
 };
 
-// Workshop Configuration Data (Easily customizable for your shop in Telangana)
+// Workshop Configuration Data (Fixed phoneRaw as a clean string for reliable tel: dialing)
 const WORKSHOP_CONFIG = {
   shortName: 'YASEEN ENGINEERING',
-  phoneDisplay: '+91 7386233902', 
-  phoneRaw: ['+917386233902'],
+  phoneDisplay: '+91 7386233902',
+  phoneRaw: '+917386233902',
   email: 'yaseenweldingworks@gmail.com',
   whatsappNumber: '917386233902',
   mapQuery: 'Opposite Madrasa Faiz Ul Uloom, Raichur Road, Makthal, Narayanpet, Telangana',
   adminPin: '2580',
+  apiEndpoint: '/api/workshop',
   trustedBrands: [
     { name: 'TATA STRUCTURA', category: 'MS Hollow & Square Pipes' },
     { name: 'JINDAL STAINLESS', category: 'SS 304 & 316 Pipes/Sheets' },
@@ -92,6 +96,36 @@ const PROJECT_MEDIA = {
   truss: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=900&q=80',
   repair: 'https://images.unsplash.com/photo-1504328345606-18bbc8c9d7d1?auto=format&fit=crop&w=900&q=80'
 };
+
+// Default fallback quotes (matches /api/workshop memoryStore if backend is unreachable locally)
+const INITIAL_QUOTE_LEADS = [
+  {
+    referenceId: 'ARC-4821',
+    name: 'Vikram Reddy',
+    phone: '+91 98490 11223',
+    email: 'vikram.reddy@example.com',
+    serviceId: 'gates',
+    serviceTitle: 'Custom Gates & Railings',
+    material: 'Mild Steel (MS)',
+    urgency: 'This Week (2–4 Days)',
+    details: 'Need 16ft sliding gate with motor provision in Shadnagar.',
+    status: 'New',
+    timestamp: '10:30 AM'
+  },
+  {
+    referenceId: 'ARC-4819',
+    name: 'Sri Laxmi Agro Industries',
+    phone: '+91 99891 44556',
+    email: 'purchase@srilaxmiagro.in',
+    serviceId: 'structural',
+    serviceTitle: 'Structural Steel Fabrication',
+    material: 'Mild Steel (MS)',
+    urgency: 'Standard (1–2 Weeks)',
+    details: '3,200 sq.ft godown roof truss and column erection.',
+    status: 'In Progress',
+    timestamp: 'Yesterday'
+  }
+];
 
 // Complete Multi-Language Translation Dictionary (English, Telugu, Hindi, Kannada)
 const TRANSLATIONS = {
@@ -401,7 +435,7 @@ const TRANSLATIONS = {
       },
       summary: {
         readyTitle: 'Quote Summary Ready',
-        readySub: 'Send this formatted inquiry straight to our WhatsApp or Email for fastest response.',
+        readySub: 'Saved to our workshop board. Send this formatted inquiry straight to WhatsApp or Email for fastest response.',
         customer: 'Customer:',
         phone: 'Phone / WhatsApp:',
         email: 'Email:',
@@ -623,7 +657,7 @@ const TRANSLATIONS = {
           categoryKey: 'residential',
           serviceId: 'stainless',
           material: 'జిందాల్ SS 304 గ్రేడ్ (16 గేజ్ / 1.5mm మందం)',
-          brandSpec: 'Jindal Stainless 304 • ESAB ఆర్గాನ್ TIG వెల్డింగ్',
+          brandSpec: 'Jindal Stainless 304 • ESAB ఆర్గాన్ TIG వెల్డింగ్',
           dimensions: '42 రన్నింగ్ అడుగులు × 3.5 అడుగులు (ఎత్తు)',
           summary:
             'తుప్పు పట్టని జిందాల్ SS 304 2-ఇంచుల టాప్ పైప్ మరియు 1-ఇంచు క్రాస్ బార్లతో మచ్చలు లేని మిర్రర్ పాలిష్ ఫినిషింగ్ రెయిలింగ్.',
@@ -691,7 +725,7 @@ const TRANSLATIONS = {
         'కచ్చితమైన పనితీరు కోసం ఆధునిక ఇన్వర్టర్ వెల్డర్లు, ప్లాస్మా కట్టర్లు మరియు హెవీ బెండింగ్ యంత్రాలు అందుబాటులో ఉన్నాయి.',
       metals: [
         {
-          name: 'మైల్డ్ & కార్బన్ స్టీల్ (MS)',
+          name: 'మైల్డ్ & కార్బನ್ స్టీల్ (MS)',
           grades: 'A36 / IS 2062 / ERW పైపులు',
           use: 'గేట్లు, స్ట్రక్చరల్ ఫ్రేమ్‌లు, బ్రాకెట్లు, హెవీ మెషినరీ'
         },
@@ -716,7 +750,7 @@ const TRANSLATIONS = {
         { code: 'MIG / GMAW', desc: 'వేగవంతమైన, శుభ్రమైన స్ట్రక్చరల్ & ప్రొడక్షన్ వెల్డింగ్' },
         { code: 'TIG / GTAW', desc: 'SS & అల్యూమినియంపై అత్యంత నాణ్యమైన ఫినిషింగ్ వెల్డింగ్' },
         { code: 'STICK / SMAW', desc: 'అవుట్‌డోర్ & బరువైన ఐరన్ నిర్మాణాలకు లోతైన వెల్డింగ్' },
-        { code: 'PLASMA & OXY', desc: 'మందపాటి ప్లేట్లను కచ్చితంగా కటింగ్ & షేపింగ్ చేయడం' }
+        { code: 'PLASMA & OXY', desc: 'మందపాటి ప్లేట్లను కచ్చితంగా కటింగ్ & షేಪಿంగ్ చేయడం' }
       ],
       qualityNote:
         'ప్రతి నిర్మాణానికి డెలివరీకి ముందే స్లాగ్ క్లీనింగ్, జాయింట్ తనిఖీ మరియు యాంటీ-రస్ట్ ప్రైమర్ కోటింగ్ వేయబడుతుంది.'
@@ -996,7 +1030,7 @@ const TRANSLATIONS = {
           brandSpec: 'JSW Structural Plate • Jindal SS 304',
           dimensions: '15 स्टेप्स / 11.5 फीट ऊंचाई',
           summary:
-            'एंटी-स्किड चेकर्ड प्लेट स्टेप्स और ब्रश्ड स्टेनलेस स्टील साइड रेलिंग के साथ आधुनिक स्टील सीढ़ी का निर्माण।',
+            'एंटी-स्किड चेकर्ड प्लेट स्टेप्स और ब्रश्ड स्टेनलेस स्టీल साइड रेलिंग के साथ आधुनिक स्टील सीढ़ी का निर्माण।',
           artType: 'staircase',
           imageUrl: PROJECT_MEDIA.staircase
         },
@@ -1005,7 +1039,7 @@ const TRANSLATIONS = {
           title: 'सिक्योरिटी विंडो ग्रिल और सेफ्टी दरवाजे',
           categoryKey: 'residential',
           serviceId: 'gates',
-          material: '12mm ब्राइट MS स्क्वायर रॉड + फ्लैट पट्टी फ्रेम',
+          material: '12mm ब्राइट MS स्क्वायर रॉड + फ्लैट पट्टी फ్రేम',
           brandSpec: 'Vizag Steel Bars • Ador 6013 इलेक्ट्रोड',
           dimensions: 'कस्टम विंडो पैकेज (6 फीट × 4 फीट)',
           summary:
@@ -1285,7 +1319,7 @@ const TRANSLATIONS = {
           title: 'ಸ್ಟೇನ್‌ಲೆಸ್ ಸ್ಟೀಲ್ & ಅಲ್ಯೂಮಿನಿಯಂ ಕೆಲಸ',
           badge: 'ನಿಖರ TIG ವೆಲ್ಡಿಂಗ್',
           description:
-            'ವಾಣಿಜ್ಯ ಅಡುಗೆಮನೆಗಳು, ಫುಡ್-గ్రೇಡ್ ಟ್ಯಾಂಕ್‌ಗಳು, ಎಸ್‌ಎಸ್ ಹ್ಯಾಂಡ್‌ರೇಲ್‌ಗಳು ಮತ್ತು ಹಗುರವಾದ ಅಲ್ಯೂಮಿನಿಯಂ ಫ್ರೇಮ್‌ಗಳಿಗೆ ಸ್ವಚ್ಛ ಮತ್ತು ಬಲವಾದ TIG ವೆಲ್ಡಿಂಗ್.',
+            'ವಾಣಿಜ್ಯ ಅಡುಗೆಮನೆಗಳು, ಫುಡ್-ಗ್ರೇಡ್ ಟ್ಯಾಂಕ್‌ಗಳು, ಎಸ್‌ಎಸ್ ಹ್ಯಾಂಡ್‌ರೇಲ್‌ಗಳು ಮತ್ತು ಹಗುರವಾದ ಅಲ್ಯೂಮಿನಿಯಂ ಫ್ರೇಮ್‌ಗಳಿಗೆ ಸ್ವಚ್ಛ ಮತ್ತು ಬಲವಾದ TIG ವೆಲ್ಡಿಂಗ್.',
           specs: [
             'SS 304 / 316 & 6061 ಅಲ್ಯೂಮಿನಿಯಂ',
             'ಬ್ರಷ್ಡ್ & ಮಿರರ್ ಪಾಲಿಶ್ ಫಿನಿಶ್',
@@ -1353,7 +1387,7 @@ const TRANSLATIONS = {
           brandSpec: 'JSW Structural Plate • Jindal SS 304',
           dimensions: '15 ಮೆಟ್ಟಿಲುಗಳು / 11.5 ಅಡಿ ಎತ್ತರ',
           summary:
-            'ಆಂಟಿ-ಸ್ಕಿಡ್ ಚೆಕರ್ಡ್ ಪ್ಲೇಟ್ ಮೆಟ್ಟಿಲುಗಳು ಮತ್ತು ಬ್ರಷ್ಡ್ ಸ್ಟೇನ್‌ಲೆಸ್ ಸ್ಟೀಲ್ ಸೈಡ್ ರೇಲಿಂಗ್‌ನೊಂದಿಗೆ ನಿರ್ಮಿಸಿದ ಆಧುನಿಕ ಸ್ಟೀಲ್ ಮೆಟ್ಟಿಲು.',
+            'ಆಂಟಿ-ಸ್ಕಿಡ್ ಚೆಕರ್ಡ್ ಪ್ಲೇಟ್ ಮೆಟ್ಟಿಲುಗಳು ಮತ್ತು ಬ್ರಷ್ಡ್ ಸ್ಟೇನ್‌ಲೆಸ್ ಸ್ಟೀಲ್ ಸೈಡ್ ರೇಲಿಂಗ್‌ನೊಂದಿಗೆ ನಿರ್ಮಿಸಿದ ಆధునిక ಸ್ಟೀಲ್ ಮೆಟ್ಟಿಲು.',
           artType: 'staircase',
           imageUrl: PROJECT_MEDIA.staircase
         },
@@ -1362,7 +1396,7 @@ const TRANSLATIONS = {
           title: 'ಸೆಕ್ಯುರಿಟಿ ವಿಂಡೋ ಗ್ರಿಲ್ಸ್ & ಸೇಫ್ಟಿ ಬಾಗಿಲುಗಳು',
           categoryKey: 'residential',
           serviceId: 'gates',
-          material: '12mm ಬ್ರೈಟ್ MS ಸ್ಕ್ವೇర్ ರಾಡ್ಸ್ + ಫ್ಲಾಟ್ ಪಟ್ಟಿ ಫ್ರೇಮ್',
+          material: '12mm ಬ್ರೈಟ್ MS ಸ್ಕ್ವೇರ್ ರಾಡ್ಸ್ + ಫ್ಲಾಟ್ ಪಟ್ಟಿ ಫ್ರೇಮ್',
           brandSpec: 'Vizag Steel Bars • Ador 6013 ಎಲೆಕ್ಟ್ರೋಡ್‌ಗಳು',
           dimensions: 'ಕಸ್ಟಮ್ ವಿಂಡೋ ಪ್ಯಾಕೇಜ್ (6 ಅಡಿ × 4 ಅಡಿ)',
           summary:
@@ -1467,7 +1501,7 @@ const TRANSLATIONS = {
         ],
         detailsLabel: 'ಅಳತೆಗಳು, ಸ್ಥಳ & ಪ್ರಾಜೆಕ್ಟ್ ವಿವರಗಳು',
         detailsPlaceholder:
-          'ಅಂದಾಜು ಅಗಲ/ಎತ್ತರ, ದಪ್ಪ, ಸೈಟ್‌ನಲ್ಲಿ ಅಳವಡಿಕೆ ಬೇಕೇ ಅಥವಾ ಮೊಬೈಲ್ ವೆಲ್ಡಿಂಗ್ ವ್ಯಾನ್ ಅಗತ್ಯವಿದೆಯೇ ಎಂದು ಇಲ್ಲಿ ಬರೆಯಿರಿ...',
+          'ಅಂದಾಜು ಅಗಲ/ಎತ್ತರ, ದಪ್ಪ, ಸೈಟ್‌ನಲ್ಲಿ ಅಳವಡಿಕೆ ಬೇಕೇ ಅಥವಾ ಮೊಬೈಲ್ ವೆಲ್ಡಿంగ్ ವ್ಯಾನ್ ಅಗತ್ಯವಿದೆಯೇ ಎಂದು ಇಲ್ಲಿ ಬರೆಯಿರಿ...',
         submitBtn: 'ಉಚಿತ ಕೊಟೇಶನ್ & ವಾಟ್ಸಾಪ್ ಸಾರಾಂಶ ಸಿದ್ಧಪಡಿಸಿ'
       },
       summary: {
@@ -1496,13 +1530,13 @@ const TRANSLATIONS = {
         heading: 'ವರ್ಕ್‌ಶಾಪ್‌ಗೆ ಭೇಟಿ ನೀಡಿ, ಕರೆ ಅಥವಾ ಇಮೇಲ್ ಮಾಡಿ',
         sub: 'ಶಾಪ್ ಸಮಯದಲ್ಲಿ ಯಾವಾಗ ಬೇಕಾದರೂ ಬರಬಹುದು. ಕಾಲ್ ಬಟನ್ ಒತ್ತಿದರೆ ನೇರವಾಗಿ ನಿಮ್ಮ ಫೋನ್ ಡಯಲರ್ ತೆರೆಯುತ್ತದೆ.',
         lineLabel: 'ನೇರ ಶಾಪ್ ಫೋನ್ ಸಂಖ್ಯೆ (ಕರೆ ಮಾಡಲು ಒತ್ತಿರಿ)',
-        emailLabel: 'ವರ್ಕ್‌ಶಾಪ್ ಇಮೇಲ್',
+        emailLabel: 'ವರ್ಕ್‌ಶಾప్ ಇಮೇಲ್',
         addressLabel: 'ವರ್ಕ್‌ಶಾಪ್ ವಿಳಾಸ',
         radiusPrefix: 'ಸೇವಾ ವ್ಯಾಪ್ತಿ:',
         hoursLabel: 'ಕೆಲಸದ ಸಮಯ',
         mapPinLabel: 'ಗೂಗಲ್ ಮ್ಯಾಪ್ಸ್ ಸ್ಥಳ',
         mapAccess: 'ಟ್ರಕ್ & ಟ್ರಾಲಿಗಳು ಒಳಗೆ ಬರಲು ಸುಲಭವಾದ ವ್ಯವಸ್ಥೆ ಇದೆ',
-        directionsBtn: 'ದಾರಿ ತೋರಿಸಿ'
+        directionsBtn: 'ದారి ತೋರಿಸಿ'
       }
     },
     footer: {
@@ -1515,7 +1549,7 @@ const TRANSLATIONS = {
         'ಕಸ್ಟಮ್ ಸ್ಲೈಡಿಂಗ್ & ಮುಖ್ಯ ಗೇಟ್‌ಗಳು',
         'ಇಂಡಸ್ಟ್ರಿಯಲ್ ಶೆಡ್‌ಗಳು & ರೂಫ್ ಟ್ರಸ್‌ಗಳು',
         'MIG, TIG & ಆರ್ಕ್ ವೆಲ್ಡಿಂಗ್',
-        '24/7 ಆನ್-ಸೈಟ್ ಮೊಬైಲ್ ವೆಲ್ಡಿಂಗ್'
+        '24/7 ಆನ್-ಸೈಟ್ ಮೊಬೈಲ್ ವೆಲ್ಡಿಂಗ್'
       ],
       contactTitle: 'ನೇರ ಸಂಪರ್ಕ',
       rights: 'ಎಲ್ಲಾ ಹక్కుಗಳನ್ನು ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ.',
@@ -1536,6 +1570,7 @@ export default function App() {
   // Application View Mode: 'customer' (Public Storefront) vs 'admin' (Workshop Owner Portal)
   const [viewMode, setViewMode] = useState('customer');
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
+  const [verifiedAdminPin, setVerifiedAdminPin] = useState('');
   const [adminPinInput, setAdminPinInput] = useState('');
   const [adminPinError, setAdminPinError] = useState('');
   const [adminTab, setAdminTab] = useState('quotes');
@@ -1550,38 +1585,13 @@ export default function App() {
   const [copiedField, setCopiedField] = useState('');
   const [contactActionModal, setContactActionModal] = useState(null);
 
-  // Shared In-Memory Quote Leads State (Customers submit -> Admin manages)
-  const [quoteLeads, setQuoteLeads] = useState([
-    {
-      referenceId: 'ARC-4821',
-      name: 'Vikram Reddy',
-      phone: '+91 98490 11223',
-      email: 'vikram.reddy@example.com',
-      serviceId: 'gates',
-      serviceTitle: 'Custom Gates & Railings',
-      material: 'Mild Steel (MS)',
-      urgency: 'This Week (2–4 Days)',
-      details: 'Need 16ft sliding gate with motor provision in Shadnagar.',
-      status: 'New',
-      timestamp: '10:30 AM'
-    },
-    {
-      referenceId: 'ARC-4819',
-      name: 'Sri Laxmi Agro Industries',
-      phone: '+91 99891 44556',
-      email: 'purchase@srilaxmiagro.in',
-      serviceId: 'structural',
-      serviceTitle: 'Structural Steel Fabrication',
-      material: 'Mild Steel (MS)',
-      urgency: 'Standard (1–2 Weeks)',
-      details: '3,200 sq.ft godown roof truss and column erection.',
-      status: 'In Progress',
-      timestamp: 'Yesterday'
-    }
-  ]);
-
-  // Admin-added Custom Projects (Merged dynamically into Customer Gallery)
+  // Backend Sync State (/api/workshop)
+  const [quoteLeads, setQuoteLeads] = useState(INITIAL_QUOTE_LEADS);
   const [customProjects, setCustomProjects] = useState([]);
+  const [apiSyncStatus, setApiSyncStatus] = useState('syncing'); // 'syncing' | 'synced' | 'offline'
+  const [isSubmittingQuote, setIsSubmittingQuote] = useState(false);
+  const [isPublishingProject, setIsPublishingProject] = useState(false);
+
   const [newProjectForm, setNewProjectForm] = useState({
     title: '',
     categoryKey: 'residential',
@@ -1619,13 +1629,55 @@ export default function App() {
     }
   ]);
   const assistantEndRef = useRef(null);
-
   const quoteSectionRef = useRef(null);
 
   const triggerAdminToast = (msg) => {
     setAdminToast(msg);
     setTimeout(() => setAdminToast(''), 3000);
   };
+
+  // Sync live quotes and custom gallery projects from /api/workshop on mount & refresh
+  const fetchWorkshopData = useCallback(async () => {
+    setApiSyncStatus('syncing');
+    try {
+      const response = await fetch(WORKSHOP_CONFIG.apiEndpoint, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      if (!response.ok) throw new Error('API unavailable');
+      const data = await response.json();
+      if (data && data.ok) {
+        if (Array.isArray(data.quotes)) {
+          setQuoteLeads(data.quotes);
+        }
+        if (Array.isArray(data.customProjects)) {
+          setCustomProjects(data.customProjects);
+        }
+        setApiSyncStatus('synced');
+      } else {
+        setApiSyncStatus('offline');
+      }
+    } catch {
+      // Graceful fallback to local state when previewed without serverless runtime
+      setApiSyncStatus('offline');
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchWorkshopData();
+  }, [fetchWorkshopData]);
+
+  // Lock background scrolling when mobile menu drawer is open
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileMenuOpen]);
 
   const handleLanguageChange = (newLang) => {
     if (!TRANSLATIONS[newLang]) return;
@@ -1744,10 +1796,11 @@ export default function App() {
 
   const triggerSmartCall = (e, customPhone = WORKSHOP_CONFIG.phoneRaw) => {
     if (e) e.preventDefault();
-    const cleanPhone = customPhone.replace(/[^0-9+]/g, '');
+    const phoneStr = Array.isArray(customPhone) ? customPhone[0] : String(customPhone);
+    const cleanPhone = phoneStr.replace(/[^0-9+]/g, '');
     setContactActionModal({
       type: 'call',
-      phone: customPhone,
+      phone: phoneStr,
       telUri: `tel:${cleanPhone}`
     });
     try {
@@ -1848,13 +1901,16 @@ Instructions:
     setTimeout(() => assistantEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
   };
 
-  const handleQuoteSubmit = (e) => {
+  // POST new quote to /api/workshop + update local state
+  const handleQuoteSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim() || !formData.phone.trim()) {
       setFormError(t.quoteSection.validationError);
       return;
     }
     setFormError('');
+    setIsSubmittingQuote(true);
+
     const newQuote = {
       ...formData,
       serviceTitle: selectedServiceObj.title,
@@ -1862,38 +1918,109 @@ Instructions:
       status: 'New',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
-    setSubmittedQuote(newQuote);
-    setQuoteLeads((prev) => [newQuote, ...prev]);
+
+    try {
+      const response = await fetch(WORKSHOP_CONFIG.apiEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create_quote', quote: newQuote })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (data.ok && Array.isArray(data.quotes)) {
+          setQuoteLeads(data.quotes);
+          setApiSyncStatus('synced');
+        } else {
+          setQuoteLeads((prev) => [newQuote, ...prev]);
+        }
+      } else {
+        setQuoteLeads((prev) => [newQuote, ...prev]);
+      }
+    } catch {
+      setQuoteLeads((prev) => [newQuote, ...prev]);
+    } finally {
+      setSubmittedQuote(newQuote);
+      setIsSubmittingQuote(false);
+    }
   };
 
   const handleAdminLogin = (e) => {
     e.preventDefault();
-    if (adminPinInput.trim() === WORKSHOP_CONFIG.adminPin) {
+    const enteredPin = adminPinInput.trim();
+    if (enteredPin === WORKSHOP_CONFIG.adminPin) {
       setIsAdminAuthenticated(true);
+      setVerifiedAdminPin(enteredPin);
       setAdminPinError('');
       setAdminPinInput('');
+      fetchWorkshopData();
     } else {
       setAdminPinError(`Invalid Workshop PIN. Use PIN: ${WORKSHOP_CONFIG.adminPin}`);
     }
   };
 
-  const handleUpdateLeadStatus = (referenceId, nextStatus) => {
+  // PATCH quote status in /api/workshop
+  const handleUpdateLeadStatus = async (referenceId, nextStatus) => {
     setQuoteLeads((prev) =>
       prev.map((lead) =>
         lead.referenceId === referenceId ? { ...lead, status: nextStatus } : lead
       )
     );
     triggerAdminToast(`Updated ${referenceId} to "${nextStatus}"`);
+
+    try {
+      const response = await fetch(WORKSHOP_CONFIG.apiEndpoint, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': verifiedAdminPin || WORKSHOP_CONFIG.adminPin
+        },
+        body: JSON.stringify({ referenceId, status: nextStatus })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (data.ok && Array.isArray(data.quotes)) {
+          setQuoteLeads(data.quotes);
+          setApiSyncStatus('synced');
+        }
+      }
+    } catch {
+      // Optimistic local state already updated
+    }
   };
 
-  const handleDeleteLead = (referenceId) => {
+  // DELETE quote lead in /api/workshop
+  const handleDeleteLead = async (referenceId) => {
     setQuoteLeads((prev) => prev.filter((lead) => lead.referenceId !== referenceId));
     triggerAdminToast(`Removed quote ${referenceId}`);
+
+    try {
+      const response = await fetch(
+        `${WORKSHOP_CONFIG.apiEndpoint}?id=${encodeURIComponent(referenceId)}`,
+        {
+          method: 'DELETE',
+          headers: {
+            'x-admin-pin': verifiedAdminPin || WORKSHOP_CONFIG.adminPin
+          }
+        }
+      );
+      if (response.ok) {
+        const data = await response.json();
+        if (data.ok && Array.isArray(data.quotes)) {
+          setQuoteLeads(data.quotes);
+          setApiSyncStatus('synced');
+        }
+      }
+    } catch {
+      // Optimistic local state already updated
+    }
   };
 
-  const handleAddCustomProject = (e) => {
+  // POST new custom project to /api/workshop
+  const handleAddCustomProject = async (e) => {
     e.preventDefault();
     if (!newProjectForm.title.trim() || !newProjectForm.material.trim()) return;
+    setIsPublishingProject(true);
+
     const created = {
       id: Date.now(),
       ...newProjectForm,
@@ -1907,19 +2034,71 @@ Instructions:
         newProjectForm.summary.trim() ||
         'Custom fabricated and finished in-house at Yaseen Engineering and Welding Works.'
     };
-    setCustomProjects((prev) => [created, ...prev]);
-    setNewProjectForm({
-      title: '',
-      categoryKey: 'residential',
-      serviceId: 'gates',
-      material: '',
-      brandSpec: '',
-      dimensions: '',
-      summary: '',
-      artType: 'gate',
-      imageUrl: ''
-    });
-    triggerAdminToast('New project published to Customer Gallery!');
+
+    try {
+      const response = await fetch(WORKSHOP_CONFIG.apiEndpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': verifiedAdminPin || WORKSHOP_CONFIG.adminPin
+        },
+        body: JSON.stringify({ action: 'create_project', project: created })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (data.ok && Array.isArray(data.customProjects)) {
+          setCustomProjects(data.customProjects);
+          setApiSyncStatus('synced');
+        } else {
+          setCustomProjects((prev) => [created, ...prev]);
+        }
+      } else {
+        setCustomProjects((prev) => [created, ...prev]);
+      }
+    } catch {
+      setCustomProjects((prev) => [created, ...prev]);
+    } finally {
+      setNewProjectForm({
+        title: '',
+        categoryKey: 'residential',
+        serviceId: 'gates',
+        material: '',
+        brandSpec: '',
+        dimensions: '',
+        summary: '',
+        artType: 'gate',
+        imageUrl: ''
+      });
+      setIsPublishingProject(false);
+      triggerAdminToast('New project published to Customer Gallery!');
+    }
+  };
+
+  // DELETE custom project in /api/workshop
+  const handleDeleteCustomProject = async (projectId) => {
+    setCustomProjects((prev) => prev.filter((c) => String(c.id) !== String(projectId)));
+    triggerAdminToast('Removed custom project');
+
+    try {
+      const response = await fetch(
+        `${WORKSHOP_CONFIG.apiEndpoint}?type=project&id=${encodeURIComponent(projectId)}`,
+        {
+          method: 'DELETE',
+          headers: {
+            'x-admin-pin': verifiedAdminPin || WORKSHOP_CONFIG.adminPin
+          }
+        }
+      );
+      if (response.ok) {
+        const data = await response.json();
+        if (data.ok && Array.isArray(data.customProjects)) {
+          setCustomProjects(data.customProjects);
+          setApiSyncStatus('synced');
+        }
+      }
+    } catch {
+      // Optimistic local state already updated
+    }
   };
 
   const formattedQuoteWhatsAppMessage = submittedQuote
@@ -1935,40 +2114,83 @@ Instructions:
   // ============================================================================
   if (viewMode === 'admin') {
     return (
-      <div className="min-h-screen bg-[#F6F5F0] text-stone-900 font-sans selection:bg-amber-500 selection:text-white">
+      <div className="min-h-screen bg-[#F6F5F0] text-stone-900 font-sans selection:bg-amber-500 selection:text-white overflow-x-hidden">
         <header className="sticky top-0 z-40 bg-[#EAE7DF]/95 backdrop-blur-md border-b border-stone-300 pt-[env(safe-area-inset-top)]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-600/15 border border-amber-600/30 flex items-center justify-center text-amber-700">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-600/15 border border-amber-600/30 flex items-center justify-center text-amber-700 shrink-0">
                 <LayoutDashboard className="w-5 h-5" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                   <span className="font-black tracking-wider text-stone-900 text-sm sm:text-base">
                     YASEEN <span className="text-amber-600">ENGINEERING</span>
                   </span>
                   <span className="px-2 py-0.5 rounded bg-amber-600/15 border border-amber-600/30 text-amber-800 text-[10px] font-bold uppercase tracking-widest">
-                    Admin Template
+                    Admin Portal
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                      apiSyncStatus === 'synced'
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800'
+                        : apiSyncStatus === 'syncing'
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-800'
+                        : 'bg-stone-200 border-stone-300 text-stone-600'
+                    }`}
+                  >
+                    {apiSyncStatus === 'synced' ? (
+                      <>
+                        <Cloud className="w-3 h-3" />
+                        <span>API Live</span>
+                      </>
+                    ) : apiSyncStatus === 'syncing' ? (
+                      <>
+                        <RefreshCw className="w-3 h-3 animate-spin" />
+                        <span>Syncing</span>
+                      </>
+                    ) : (
+                      <>
+                        <CloudOff className="w-3 h-3" />
+                        <span>Local Cache</span>
+                      </>
+                    )}
                   </span>
                 </div>
-                <p className="text-xs text-stone-600">
+                <p className="text-xs text-stone-600 hidden sm:block">
                   Yaseen Engineering &amp; Welding Works • Shop Control
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
+              {isAdminAuthenticated && (
+                <button
+                  type="button"
+                  onClick={fetchWorkshopData}
+                  title="Refresh leads from /api/workshop"
+                  className="p-2.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 transition-colors cursor-pointer"
+                >
+                  <RefreshCw
+                    className={`w-4 h-4 ${apiSyncStatus === 'syncing' ? 'animate-spin text-amber-600' : ''}`}
+                  />
+                </button>
+              )}
               <button
+                type="button"
                 onClick={() => setViewMode('customer')}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer"
               >
-                <UserCheck className="w-4 h-4 text-amber-600" />
-                <span>Switch to Customer View</span>
+                <UserCheck className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Customer View</span>
               </button>
               {isAdminAuthenticated && (
                 <button
-                  onClick={() => setIsAdminAuthenticated(false)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-700 text-xs font-bold transition-all cursor-pointer"
+                  type="button"
+                  onClick={() => {
+                    setIsAdminAuthenticated(false);
+                    setVerifiedAdminPin('');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-700 text-xs font-bold transition-all cursor-pointer"
                   title="Lock Admin Portal"
                 >
                   <LogOut className="w-4 h-4" />
@@ -1980,14 +2202,14 @@ Instructions:
         </header>
 
         {adminToast && (
-          <div className="fixed bottom-5 right-5 z-50 bg-emerald-600 text-white font-extrabold text-sm px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4" />
+          <div className="fixed bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-50 bg-emerald-600 text-white font-extrabold text-sm px-4 py-3 rounded-xl shadow-2xl flex items-center justify-center sm:justify-start gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{adminToast}</span>
           </div>
         )}
 
         {!isAdminAuthenticated ? (
-          <div className="max-w-md mx-auto px-4 py-16 sm:py-24">
+          <div className="max-w-md mx-auto px-4 py-12 sm:py-24">
             <div className="bg-[#FDFCF9] border border-stone-300 rounded-3xl p-6 sm:p-8 shadow-xl space-y-6">
               <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-700 mx-auto">
                 <Lock className="w-7 h-7" />
@@ -2021,7 +2243,7 @@ Instructions:
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-sm shadow-md transition-colors cursor-pointer"
+                  className="w-full py-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-base shadow-md transition-colors cursor-pointer"
                 >
                   Unlock Admin Dashboard
                 </button>
@@ -2029,66 +2251,77 @@ Instructions:
             </div>
           </div>
         ) : (
-          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               <div className="bg-[#FDFCF9] border border-stone-300/90 rounded-2xl p-4 shadow-sm">
-                <div className="text-xs font-bold uppercase text-stone-500">Total Quote Leads</div>
+                <div className="text-[11px] sm:text-xs font-bold uppercase text-stone-500">
+                  Total Quote Leads
+                </div>
                 <div className="text-2xl sm:text-3xl font-black text-stone-900 mt-1">
                   {quoteLeads.length}
                 </div>
               </div>
               <div className="bg-[#FDFCF9] border border-stone-300/90 rounded-2xl p-4 shadow-sm">
-                <div className="text-xs font-bold uppercase text-amber-700">New / Pending</div>
+                <div className="text-[11px] sm:text-xs font-bold uppercase text-amber-700">
+                  New / Pending
+                </div>
                 <div className="text-2xl sm:text-3xl font-black text-amber-600 mt-1">
                   {quoteLeads.filter((l) => l.status === 'New').length}
                 </div>
               </div>
               <div className="bg-[#FDFCF9] border border-stone-300/90 rounded-2xl p-4 shadow-sm">
-                <div className="text-xs font-bold uppercase text-sky-700">In Fabrication</div>
+                <div className="text-[11px] sm:text-xs font-bold uppercase text-sky-700">
+                  In Fabrication
+                </div>
                 <div className="text-2xl sm:text-3xl font-black text-sky-600 mt-1">
                   {quoteLeads.filter((l) => l.status === 'In Progress').length}
                 </div>
               </div>
               <div className="bg-[#FDFCF9] border border-stone-300/90 rounded-2xl p-4 shadow-sm">
-                <div className="text-xs font-bold uppercase text-emerald-700">Gallery Projects</div>
+                <div className="text-[11px] sm:text-xs font-bold uppercase text-emerald-700">
+                  Gallery Projects
+                </div>
                 <div className="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">
                   {allProjects.length}
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 border-b border-stone-300 pb-4">
+            <div className="flex items-center gap-2 overflow-x-auto border-b border-stone-300 pb-3.5">
               <button
+                type="button"
                 onClick={() => setAdminTab('quotes')}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                   adminTab === 'quotes'
                     ? 'bg-stone-900 text-white shadow-sm'
                     : 'bg-[#FDFCF9] text-stone-700 hover:bg-stone-200/70 border border-stone-300'
                 }`}
               >
-                <FileText className="w-4 h-4" />
+                <FileText className="w-4 h-4 shrink-0" />
                 <span>Customer Quote Leads ({quoteLeads.length})</span>
               </button>
               <button
+                type="button"
                 onClick={() => setAdminTab('portfolio')}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                   adminTab === 'portfolio'
                     ? 'bg-stone-900 text-white shadow-sm'
                     : 'bg-[#FDFCF9] text-stone-700 hover:bg-stone-200/70 border border-stone-300'
                 }`}
               >
-                <FolderPlus className="w-4 h-4" />
+                <FolderPlus className="w-4 h-4 shrink-0" />
                 <span>Manage Portfolio Gallery</span>
               </button>
               <button
+                type="button"
                 onClick={() => setAdminTab('appBuild')}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                   adminTab === 'appBuild'
                     ? 'bg-stone-900 text-white shadow-sm'
                     : 'bg-[#FDFCF9] text-stone-700 hover:bg-stone-200/70 border border-stone-300'
                 }`}
               >
-                <Smartphone className="w-4 h-4" />
+                <Smartphone className="w-4 h-4 shrink-0" />
                 <span>Play Store App Build (.AAB)</span>
               </button>
             </div>
@@ -2100,14 +2333,14 @@ Instructions:
                     No customer quote inquiries yet.
                   </div>
                 ) : (
-                  <div className="grid md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {quoteLeads.map((lead) => (
                       <div
                         key={lead.referenceId}
-                        className="bg-[#FDFCF9] border border-stone-300 rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-sm"
+                        className="bg-[#FDFCF9] border border-stone-300 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-sm"
                       >
                         <div className="space-y-3">
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-stone-200/80 border border-stone-300 text-amber-800">
                               {lead.referenceId} • {lead.timestamp}
                             </span>
@@ -2126,9 +2359,9 @@ Instructions:
 
                           <div>
                             <h3 className="text-lg font-extrabold text-stone-900">{lead.name}</h3>
-                            <div className="flex flex-wrap items-center gap-3 mt-0.5">
+                            <div className="flex flex-wrap items-center gap-3 mt-1">
                               <a
-                                href={`tel:${lead.phone.replace(/[^0-9+]/g, '')}`}
+                                href={`tel:${String(lead.phone).replace(/[^0-9+]/g, '')}`}
                                 className="text-sm font-mono font-bold text-stone-800 hover:text-amber-700 underline decoration-stone-400"
                               >
                                 {lead.phone}
@@ -2136,7 +2369,7 @@ Instructions:
                               {lead.email && (
                                 <a
                                   href={`mailto:${lead.email}`}
-                                  className="text-xs font-mono text-stone-600 hover:text-amber-700"
+                                  className="text-xs font-mono text-stone-600 hover:text-amber-700 break-all"
                                 >
                                   {lead.email}
                                 </a>
@@ -2154,20 +2387,21 @@ Instructions:
                               {lead.material} • {lead.urgency}
                             </div>
                             {lead.details && (
-                              <p className="text-stone-800 pt-1 border-t border-stone-300 mt-1">
+                              <p className="text-stone-800 pt-1.5 border-t border-stone-300 mt-1.5 leading-relaxed">
                                 {lead.details}
                               </p>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-stone-200">
-                          <div className="flex items-center gap-1.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-3 border-t border-stone-200">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             {['New', 'In Progress', 'Completed'].map((st) => (
                               <button
                                 key={st}
+                                type="button"
                                 onClick={() => handleUpdateLeadStatus(lead.referenceId, st)}
-                                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                className={`px-2.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                                   lead.status === st
                                     ? 'bg-stone-800 text-white'
                                     : 'bg-stone-200/70 text-stone-600 hover:text-stone-900'
@@ -2180,26 +2414,27 @@ Instructions:
 
                           <div className="flex items-center gap-1.5">
                             <a
-                              href={`tel:${lead.phone.replace(/[^0-9+]/g, '')}`}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-900 text-xs font-bold"
+                              href={`tel:${String(lead.phone).replace(/[^0-9+]/g, '')}`}
+                              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-900 text-xs font-bold"
                             >
                               <Phone className="w-3.5 h-3.5 text-amber-700" />
                               <span>Call</span>
                             </a>
                             <a
-                              href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                              href={`https://wa.me/${String(lead.phone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
                                 `Hello ${lead.name}, regarding your Yaseen Engineering and Welding Works Quote (${lead.referenceId}) for ${lead.serviceTitle}: `
                               )}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-600/30 text-emerald-800 text-xs font-bold"
+                              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 border border-emerald-600/30 text-emerald-800 text-xs font-bold"
                             >
                               <MessageCircle className="w-3.5 h-3.5" />
                               <span>Reply</span>
                             </a>
                             <button
+                              type="button"
                               onClick={() => handleDeleteLead(lead.referenceId)}
-                              className="p-1.5 rounded-lg bg-stone-200/70 hover:bg-red-500/15 text-stone-600 hover:text-red-700 transition-colors cursor-pointer"
+                              className="p-2 rounded-lg bg-stone-200/70 hover:bg-red-500/15 text-stone-600 hover:text-red-700 transition-colors cursor-pointer"
                               title="Delete Lead"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -2214,13 +2449,13 @@ Instructions:
             )}
 
             {adminTab === 'portfolio' && (
-              <div className="grid lg:grid-cols-12 gap-6 items-start">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 <form
                   onSubmit={handleAddCustomProject}
-                  className="lg:col-span-5 bg-[#FDFCF9] border border-stone-300 rounded-2xl p-6 space-y-4 shadow-sm"
+                  className="lg:col-span-5 bg-[#FDFCF9] border border-stone-300 rounded-2xl p-5 sm:p-6 space-y-4 shadow-sm"
                 >
                   <h3 className="text-lg font-black text-stone-900 flex items-center gap-2">
-                    <PlusCircle className="w-5 h-5 text-amber-600" />
+                    <PlusCircle className="w-5 h-5 text-amber-600 shrink-0" />
                     <span>Publish New Project to Gallery</span>
                   </h3>
 
@@ -2236,31 +2471,50 @@ Instructions:
                       onChange={(e) =>
                         setNewProjectForm({ ...newProjectForm, title: e.target.value })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-sm focus:border-amber-600 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-base sm:text-sm focus:border-amber-600 focus:outline-none"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-stone-600 mb-1.5">
-                      Work Type / Photo Preset
-                    </label>
-                    <select
-                      value={newProjectForm.artType}
-                      onChange={(e) =>
-                        setNewProjectForm({ ...newProjectForm, artType: e.target.value })
-                      }
-                      className="w-full px-3 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-sm focus:border-amber-600 focus:outline-none"
-                    >
-                      <option value="gate">MS/SS Main Gate</option>
-                      <option value="railing">Balcony Railing</option>
-                      <option value="staircase">Steel Staircase</option>
-                      <option value="grill">Window Grill</option>
-                      <option value="truss">Steel Truss / Shed</option>
-                      <option value="repair">Heavy Repair</option>
-                    </select>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold uppercase text-stone-600 mb-1.5">
+                        Gallery Category
+                      </label>
+                      <select
+                        value={newProjectForm.categoryKey}
+                        onChange={(e) =>
+                          setNewProjectForm({ ...newProjectForm, categoryKey: e.target.value })
+                        }
+                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-base sm:text-sm focus:border-amber-600 focus:outline-none"
+                      >
+                        <option value="residential">Residential</option>
+                        <option value="commercial">Commercial</option>
+                        <option value="repairs">Custom Repairs</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase text-stone-600 mb-1.5">
+                        Work Type / Photo Preset
+                      </label>
+                      <select
+                        value={newProjectForm.artType}
+                        onChange={(e) =>
+                          setNewProjectForm({ ...newProjectForm, artType: e.target.value })
+                        }
+                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-base sm:text-sm focus:border-amber-600 focus:outline-none"
+                      >
+                        <option value="gate">MS/SS Main Gate</option>
+                        <option value="railing">Balcony Railing</option>
+                        <option value="staircase">Steel Staircase</option>
+                        <option value="grill">Window Grill</option>
+                        <option value="truss">Steel Truss / Shed</option>
+                        <option value="repair">Heavy Repair</option>
+                      </select>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold uppercase text-stone-600 mb-1.5">
                         Material &amp; Gauge *
@@ -2273,7 +2527,7 @@ Instructions:
                         onChange={(e) =>
                           setNewProjectForm({ ...newProjectForm, material: e.target.value })
                         }
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-sm focus:border-amber-600 focus:outline-none"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-base sm:text-sm focus:border-amber-600 focus:outline-none"
                       />
                     </div>
                     <div>
@@ -2287,12 +2541,12 @@ Instructions:
                         onChange={(e) =>
                           setNewProjectForm({ ...newProjectForm, brandSpec: e.target.value })
                         }
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-sm focus:border-amber-600 focus:outline-none"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-base sm:text-sm focus:border-amber-600 focus:outline-none"
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold uppercase text-stone-600 mb-1.5">
                         Dimensions
@@ -2304,7 +2558,7 @@ Instructions:
                         onChange={(e) =>
                           setNewProjectForm({ ...newProjectForm, dimensions: e.target.value })
                         }
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-sm focus:border-amber-600 focus:outline-none"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-base sm:text-sm focus:border-amber-600 focus:outline-none"
                       />
                     </div>
                     <div>
@@ -2318,7 +2572,7 @@ Instructions:
                         onChange={(e) =>
                           setNewProjectForm({ ...newProjectForm, imageUrl: e.target.value })
                         }
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-sm focus:border-amber-600 focus:outline-none"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-base sm:text-sm focus:border-amber-600 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -2334,15 +2588,17 @@ Instructions:
                       onChange={(e) =>
                         setNewProjectForm({ ...newProjectForm, summary: e.target.value })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-sm focus:border-amber-600 focus:outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-900 text-base sm:text-sm focus:border-amber-600 focus:outline-none"
                     />
                   </div>
 
                   <button
                     type="submit"
-                    className="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-sm shadow-sm transition-colors cursor-pointer"
+                    disabled={isPublishingProject}
+                    className="w-full py-3.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white font-black text-sm shadow-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
                   >
-                    Publish to Customer Gallery
+                    {isPublishingProject && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>Publish to Customer Gallery</span>
                   </button>
                 </form>
 
@@ -2353,26 +2609,25 @@ Instructions:
                   {allProjects.map((proj) => (
                     <div
                       key={proj.id}
-                      className="bg-[#FDFCF9] border border-stone-300 rounded-2xl p-4 flex items-center justify-between gap-4 shadow-sm"
+                      className="bg-[#FDFCF9] border border-stone-300 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm"
                     >
-                      <div>
-                        <div className="text-sm font-bold text-stone-900">{proj.title}</div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-stone-900 truncate">{proj.title}</div>
                         <div className="text-xs text-amber-700 font-mono mt-0.5">
                           {proj.material} • {proj.dimensions}
                         </div>
                       </div>
-                      {customProjects.some((c) => c.id === proj.id) ? (
+                      {customProjects.some((c) => String(c.id) === String(proj.id)) ? (
                         <button
-                          onClick={() => {
-                            setCustomProjects((prev) => prev.filter((c) => c.id !== proj.id));
-                            triggerAdminToast('Removed custom project');
-                          }}
-                          className="p-2 rounded-lg bg-stone-200/70 hover:bg-red-500/15 text-stone-600 hover:text-red-700 transition-colors cursor-pointer"
+                          type="button"
+                          onClick={() => handleDeleteCustomProject(proj.id)}
+                          className="p-2.5 rounded-lg bg-stone-200/70 hover:bg-red-500/15 text-stone-600 hover:text-red-700 transition-colors cursor-pointer shrink-0"
+                          title="Delete Custom Project"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
                       ) : (
-                        <span className="text-[11px] font-mono px-2 py-1 rounded bg-stone-200 text-stone-600 border border-stone-300">
+                        <span className="text-[11px] font-mono px-2.5 py-1 rounded bg-stone-200 text-stone-600 border border-stone-300 shrink-0">
                           Default
                         </span>
                       )}
@@ -2383,14 +2638,14 @@ Instructions:
             )}
 
             {adminTab === 'appBuild' && (
-              <div className="grid lg:grid-cols-12 gap-6 items-start">
-                <div className="lg:col-span-7 bg-[#FDFCF9] border border-stone-300 rounded-2xl p-6 space-y-5 shadow-sm">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div className="lg:col-span-7 bg-[#FDFCF9] border border-stone-300 rounded-2xl p-5 sm:p-6 space-y-5 shadow-sm">
                   <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-xl bg-emerald-600/15 border border-emerald-600/30 flex items-center justify-center text-emerald-700">
+                    <div className="w-11 h-11 rounded-xl bg-emerald-600/15 border border-emerald-600/30 flex items-center justify-center text-emerald-700 shrink-0">
                       <Terminal className="w-5 h-5" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-black text-stone-900">
+                      <h3 className="text-base sm:text-lg font-black text-stone-900">
                         Convert React App to Android (.AAB) via Capacitor
                       </h3>
                       <p className="text-xs text-stone-600">
@@ -2434,9 +2689,9 @@ Instructions:
                   </div>
                 </div>
 
-                <div className="lg:col-span-5 bg-[#FDFCF9] border border-stone-300 rounded-2xl p-6 space-y-4 shadow-sm">
+                <div className="lg:col-span-5 bg-[#FDFCF9] border border-stone-300 rounded-2xl p-5 sm:p-6 space-y-4 shadow-sm">
                   <h3 className="text-base font-black text-stone-900 flex items-center gap-2">
-                    <PackageCheck className="w-5 h-5 text-amber-600" />
+                    <PackageCheck className="w-5 h-5 text-amber-600 shrink-0" />
                     <span>Google Play Console Checklist</span>
                   </h3>
                   <ul className="space-y-3 text-xs sm:text-sm text-stone-700">
@@ -2479,33 +2734,36 @@ Instructions:
   // SEPARATE TEMPLATE 2: CUSTOMER STOREFRONT (Ceramic White & Ash-Mix Theme)
   // ============================================================================
   return (
-    <div className="min-h-screen bg-[#F6F5F0] text-stone-900 font-sans selection:bg-amber-500 selection:text-white overflow-x-hidden pb-20 sm:pb-0">
+    <div className="min-h-screen bg-[#F6F5F0] text-stone-900 font-sans selection:bg-amber-500 selection:text-white overflow-x-hidden pb-24 sm:pb-0">
       {/* Top Industrial Ash-Mix Utility Strip */}
       <div className="bg-[#E5E2DA] border-b border-stone-300/90 text-xs text-stone-700 pt-[env(safe-area-inset-top)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-4">
-            <span className="inline-flex items-center gap-1.5 text-amber-800 font-bold">
-              <span className="w-2 h-2 rounded-full bg-amber-600 animate-pulse" />
-              {t.topStatus}
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="inline-flex items-center gap-1.5 text-amber-800 font-bold truncate">
+              <span className="w-2 h-2 rounded-full bg-amber-600 animate-pulse shrink-0" />
+              <span className="truncate">{t.topStatus}</span>
             </span>
-            <span className="hidden lg:inline-flex items-center gap-1.5 text-stone-600">
-              <MapPin className="w-3.5 h-3.5 text-amber-700" />
-              {t.serviceArea}
+            <span className="hidden xl:inline-flex items-center gap-1.5 text-stone-600 truncate">
+              <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+              <span className="truncate">{t.serviceArea}</span>
             </span>
           </div>
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
             <a
               href={`tel:${WORKSHOP_CONFIG.phoneRaw}`}
               onClick={(e) => triggerSmartCall(e)}
-              className="inline-flex items-center gap-1.5 text-stone-900 hover:text-amber-700 transition-colors font-bold"
+              className="inline-flex items-center gap-1 text-stone-900 hover:text-amber-700 transition-colors font-bold"
               title="Tap to open phone dialer"
             >
-              <Phone className="w-3.5 h-3.5 text-amber-700" />
-              <span className="font-mono font-bold">{WORKSHOP_CONFIG.phoneDisplay}</span>
+              <Phone className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+              <span className="font-mono font-bold text-[11px] sm:text-xs">
+                {WORKSHOP_CONFIG.phoneDisplay}
+              </span>
             </a>
             <button
+              type="button"
               onClick={handleCopyPhone}
-              className="inline-flex items-center gap-1 text-stone-500 hover:text-stone-900 transition-colors cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1 text-stone-500 hover:text-stone-900 transition-colors cursor-pointer"
               title="Copy workshop phone number"
             >
               {copiedPhone ? (
@@ -2514,7 +2772,7 @@ Instructions:
                 <Copy className="w-3.5 h-3.5" />
               )}
             </button>
-            <span className="text-stone-400">|</span>
+            <span className="hidden md:inline text-stone-400">|</span>
             <a
               href={buildEmailUrl(`Inquiry - ${t.shopName}`, t.hero.whatsappGreeting)}
               target="_blank"
@@ -2524,8 +2782,9 @@ Instructions:
               <Mail className="w-3.5 h-3.5 text-amber-700" />
               <span>{WORKSHOP_CONFIG.email}</span>
             </a>
-            <span className="hidden md:inline text-stone-400">|</span>
+            <span className="text-stone-400">|</span>
             <button
+              type="button"
               onClick={() => setViewMode('admin')}
               className="inline-flex items-center gap-1 text-stone-600 hover:text-amber-800 font-bold transition-colors cursor-pointer"
             >
@@ -2536,57 +2795,63 @@ Instructions:
         </div>
       </div>
 
-      {/* Sticky Navigation Bar */}
+      {/* Sticky Navigation Bar (Responsive & Zero-Overflow on Mobile) */}
       <header className="sticky top-0 z-40 bg-[#FAF9F5]/95 backdrop-blur-xl border-b border-stone-300/80 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between py-3 gap-2 sm:gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between py-2.5 sm:py-3 gap-2">
+            {/* Brand Mark */}
             <a
               href="#top"
               onClick={(e) => {
                 e.preventDefault();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="flex items-center gap-2.5 sm:gap-3 group shrink-0"
+              className="flex items-center gap-2 sm:gap-3 group min-w-0 shrink"
             >
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-amber-500 via-orange-600 to-stone-800 p-0.5 shadow-md">
+              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-amber-500 via-orange-600 to-stone-800 p-0.5 shadow-md shrink-0">
                 <div className="w-full h-full bg-[#FAF9F5] rounded-[10px] flex items-center justify-center group-hover:bg-stone-100 transition-colors">
-                  <svg viewBox="0 0 32 32" className="w-6 h-6">
+                  <svg viewBox="0 0 32 32" className="w-5 h-5 sm:w-6 sm:h-6">
                     <path d="M6 26 L15 17 L18 20 L9 29 Z" fill="#57534e" />
                     <path d="M15 17 L21 11 L23 13 L17 19 Z" fill="#d97706" />
                     <circle cx="24" cy="10" r="2.5" fill="#f59e0b" />
                   </svg>
                 </div>
               </div>
-              <div>
-                <div className="text-base sm:text-lg font-black tracking-wide text-stone-900 leading-none">
+              <div className="min-w-0">
+                <div className="text-sm sm:text-lg font-black tracking-wide text-stone-900 leading-none truncate">
                   YASEEN <span className="text-amber-600">ENGINEERING</span>
                 </div>
-                <div className="text-[10px] sm:text-[11px] uppercase tracking-[0.12em] text-stone-600 font-bold mt-1">
+                <div className="text-[9px] sm:text-[11px] uppercase tracking-[0.1em] sm:tracking-[0.12em] text-stone-600 font-bold mt-1 truncate">
                   {t.shopSubtitle}
                 </div>
               </div>
             </a>
 
+            {/* Desktop Section Links */}
             <nav className="hidden lg:flex items-center gap-6 text-sm font-bold text-stone-700">
               <button
+                type="button"
                 onClick={() => scrollToSection('services')}
                 className="hover:text-amber-700 transition-colors cursor-pointer"
               >
                 {t.nav.services}
               </button>
               <button
+                type="button"
                 onClick={() => scrollToSection('gallery')}
                 className="hover:text-amber-700 transition-colors cursor-pointer"
               >
                 {t.nav.gallery}
               </button>
               <button
+                type="button"
                 onClick={() => scrollToSection('capabilities')}
                 className="hover:text-amber-700 transition-colors cursor-pointer"
               >
                 {t.nav.capabilities}
               </button>
               <button
+                type="button"
                 onClick={() => scrollToSection('quote')}
                 className="hover:text-amber-700 transition-colors cursor-pointer"
               >
@@ -2594,21 +2859,24 @@ Instructions:
               </button>
             </nav>
 
-            <div className="flex items-center gap-1.5 sm:gap-3">
+            {/* Right Controls: Language Switcher (sm+), Desktop CTAs, and Mobile Drawer Trigger */}
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              {/* Desktop / Tablet Full 4-Language Pill Switcher */}
               <div
-                className="inline-flex items-center bg-[#ECE9E1] border border-stone-300 rounded-xl p-0.5 shadow-inner overflow-x-auto max-w-[205px] sm:max-w-none"
+                className="hidden sm:inline-flex items-center bg-[#ECE9E1] border border-stone-300 rounded-xl p-0.5 shadow-inner"
                 role="group"
                 aria-label="Language Switcher"
               >
-                <Globe className="w-3.5 h-3.5 text-amber-700 ml-2 mr-1 hidden sm:inline shrink-0" />
+                <Globe className="w-3.5 h-3.5 text-amber-700 ml-2 mr-1 hidden md:inline shrink-0" />
                 {LANGUAGE_OPTIONS.map((option) => {
                   const isActive = lang === option.code;
                   return (
                     <button
                       key={option.code}
+                      type="button"
                       onClick={() => handleLanguageChange(option.code)}
                       title={`Switch to ${option.fullName}`}
-                      className={`px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-black transition-all cursor-pointer shrink-0 ${
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer shrink-0 ${
                         isActive
                           ? 'bg-stone-900 text-white shadow-sm'
                           : 'text-stone-700 hover:text-stone-900 hover:bg-stone-200/80'
@@ -2620,7 +2888,24 @@ Instructions:
                 })}
               </div>
 
-              <div className="hidden md:flex items-center gap-2.5">
+              {/* Ultra-compact Mobile Language Selector (<640px) so header never overflows */}
+              <div className="sm:hidden relative flex items-center">
+                <Globe className="w-3.5 h-3.5 text-amber-700 absolute left-2 pointer-events-none" />
+                <select
+                  aria-label="Select Language"
+                  value={lang}
+                  onChange={(e) => handleLanguageChange(e.target.value)}
+                  className="appearance-none pl-6 pr-2 py-2 rounded-xl bg-[#ECE9E1] border border-stone-300 text-stone-900 text-xs font-black focus:border-amber-600 focus:outline-none"
+                >
+                  {LANGUAGE_OPTIONS.map((option) => (
+                    <option key={option.code} value={option.code}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="hidden md:flex items-center gap-2">
                 <a
                   href={`tel:${WORKSHOP_CONFIG.phoneRaw}`}
                   onClick={(e) => triggerSmartCall(e)}
@@ -2630,6 +2915,7 @@ Instructions:
                   <span>{t.nav.callNow}</span>
                 </a>
                 <button
+                  type="button"
                   onClick={() => scrollToSection('quote')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs sm:text-sm shadow-md shadow-amber-600/20 transition-all cursor-pointer"
                 >
@@ -2639,9 +2925,11 @@ Instructions:
               </div>
 
               <button
+                type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="lg:hidden p-2.5 rounded-xl bg-[#ECE9E1] border border-stone-300 text-stone-800 hover:text-amber-700 cursor-pointer"
+                className="lg:hidden p-2.5 rounded-xl bg-[#ECE9E1] border border-stone-300 text-stone-800 hover:text-amber-700 cursor-pointer shrink-0"
                 aria-label="Toggle Menu"
+                aria-expanded={mobileMenuOpen}
               >
                 {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
@@ -2649,32 +2937,60 @@ Instructions:
           </div>
         </div>
 
+        {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-[#FAF9F5] border-b border-stone-300 px-4 pt-3 pb-5 space-y-2 shadow-lg">
-            <button
-              onClick={() => scrollToSection('services')}
-              className="block w-full text-left px-3 py-2.5 rounded-xl text-base font-bold text-stone-800 hover:bg-stone-200/70"
-            >
-              {t.nav.services}
-            </button>
-            <button
-              onClick={() => scrollToSection('gallery')}
-              className="block w-full text-left px-3 py-2.5 rounded-xl text-base font-bold text-stone-800 hover:bg-stone-200/70"
-            >
-              {t.nav.gallery}
-            </button>
-            <button
-              onClick={() => scrollToSection('capabilities')}
-              className="block w-full text-left px-3 py-2.5 rounded-xl text-base font-bold text-stone-800 hover:bg-stone-200/70"
-            >
-              {t.nav.capabilities}
-            </button>
-            <button
-              onClick={() => scrollToSection('quote')}
-              className="block w-full text-left px-3 py-2.5 rounded-xl text-base font-bold text-stone-800 hover:bg-stone-200/70"
-            >
-              {t.nav.contact}
-            </button>
+          <div className="lg:hidden bg-[#FAF9F5] border-b border-stone-300 px-4 pt-3 pb-6 space-y-3 shadow-xl max-h-[calc(100vh-110px)] overflow-y-auto">
+            {/* Full 4-Language Pill Bar inside Mobile Menu */}
+            <div className="bg-[#ECE9E1] border border-stone-300 rounded-2xl p-1.5 grid grid-cols-4 gap-1">
+              {LANGUAGE_OPTIONS.map((option) => {
+                const isActive = lang === option.code;
+                return (
+                  <button
+                    key={option.code}
+                    type="button"
+                    onClick={() => handleLanguageChange(option.code)}
+                    className={`py-2 px-1 rounded-xl text-xs font-black text-center transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-stone-900 text-white shadow-sm'
+                        : 'text-stone-700 hover:bg-stone-200/80'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => scrollToSection('services')}
+                className="block w-full text-left px-3.5 py-3 rounded-xl text-base font-bold text-stone-800 hover:bg-stone-200/70"
+              >
+                {t.nav.services}
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('gallery')}
+                className="block w-full text-left px-3.5 py-3 rounded-xl text-base font-bold text-stone-800 hover:bg-stone-200/70"
+              >
+                {t.nav.gallery}
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('capabilities')}
+                className="block w-full text-left px-3.5 py-3 rounded-xl text-base font-bold text-stone-800 hover:bg-stone-200/70"
+              >
+                {t.nav.capabilities}
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('quote')}
+                className="block w-full text-left px-3.5 py-3 rounded-xl text-base font-bold text-stone-800 hover:bg-stone-200/70"
+              >
+                {t.nav.contact}
+              </button>
+            </div>
 
             <div className="grid grid-cols-3 gap-2 pt-3 border-t border-stone-300">
               <a
@@ -2699,6 +3015,7 @@ Instructions:
                 Email
               </a>
               <button
+                type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   setViewMode('admin');
@@ -2726,12 +3043,12 @@ Instructions:
             backgroundSize: '36px 36px'
           }}
         />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20 lg:py-24">
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-stone-300 text-amber-800 text-xs sm:text-sm font-bold shadow-sm">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-20 lg:py-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div className="lg:col-span-7 space-y-5 sm:space-y-6">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-stone-300 text-amber-800 text-xs sm:text-sm font-bold shadow-sm max-w-full">
                 <Flame className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>{t.hero.badge}</span>
+                <span className="leading-snug">{t.hero.badge}</span>
               </div>
 
               <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-stone-900 leading-[1.14]">
@@ -2746,11 +3063,12 @@ Instructions:
                 {t.hero.subtitle}
               </p>
 
-              <div className="flex flex-wrap items-stretch sm:items-center gap-3 pt-2">
+              {/* Responsive Mobile-First Hero Action Grid */}
+              <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-3 pt-2">
                 <a
                   href={`tel:${WORKSHOP_CONFIG.phoneRaw}`}
                   onClick={(e) => triggerSmartCall(e)}
-                  className="inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white font-black text-base shadow-lg shadow-stone-900/15 transition-all"
+                  className="inline-flex items-center justify-center gap-2.5 px-5 sm:px-6 py-4 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white font-black text-sm sm:text-base shadow-lg shadow-stone-900/15 transition-all"
                 >
                   <Phone className="w-5 h-5 text-amber-400 shrink-0" />
                   <span>
@@ -2759,48 +3077,51 @@ Instructions:
                 </a>
 
                 <button
+                  type="button"
                   onClick={() => scrollToSection('quote')}
-                  className="inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white font-black text-base shadow-lg shadow-amber-600/20 transition-all cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2.5 px-5 sm:px-6 py-4 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white font-black text-sm sm:text-base shadow-lg shadow-amber-600/20 transition-all cursor-pointer"
                 >
                   <span>{t.hero.ctaPrimary}</span>
-                  <ArrowRight className="w-5 h-5" />
+                  <ArrowRight className="w-5 h-5 shrink-0" />
                 </button>
 
-                <a
-                  href={buildWhatsAppUrl(t.hero.whatsappGreeting)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-4 rounded-2xl bg-emerald-600/12 hover:bg-emerald-600/20 border border-emerald-600/30 text-emerald-900 font-bold text-sm sm:text-base transition-all"
-                >
-                  <MessageCircle className="w-5 h-5 text-emerald-700 shrink-0" />
-                  <span>WhatsApp</span>
-                </a>
+                <div className="grid grid-cols-2 sm:flex gap-3">
+                  <a
+                    href={buildWhatsAppUrl(t.hero.whatsappGreeting)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-3.5 sm:py-4 rounded-2xl bg-emerald-600/12 hover:bg-emerald-600/20 border border-emerald-600/30 text-emerald-900 font-bold text-sm sm:text-base transition-all"
+                  >
+                    <MessageCircle className="w-5 h-5 text-emerald-700 shrink-0" />
+                    <span>WhatsApp</span>
+                  </a>
 
-                <a
-                  href={buildEmailUrl(`Estimate Request - ${t.shopName}`, t.hero.whatsappGreeting)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-4 rounded-2xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 font-bold text-sm sm:text-base shadow-sm transition-all"
-                >
-                  <Mail className="w-5 h-5 text-amber-700 shrink-0" />
-                  <span>Email</span>
-                </a>
+                  <a
+                    href={buildEmailUrl(`Estimate Request - ${t.shopName}`, t.hero.whatsappGreeting)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-3.5 sm:py-4 rounded-2xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 font-bold text-sm sm:text-base shadow-sm transition-all"
+                  >
+                    <Mail className="w-5 h-5 text-amber-700 shrink-0" />
+                    <span>Email</span>
+                  </a>
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-6 border-t border-stone-300/90">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-6 border-t border-stone-300/90">
                 {t.hero.stats.map((stat, idx) => (
                   <div
                     key={idx}
-                    className="bg-[#FDFCF9]/90 border border-stone-300/90 rounded-xl p-3.5 shadow-sm hover:border-amber-500/60 transition-colors"
+                    className="bg-[#FDFCF9]/90 border border-stone-300/90 rounded-xl p-3 sm:p-3.5 shadow-sm hover:border-amber-500/60 transition-colors"
                   >
                     <div
-                      className={`font-black text-sm sm:text-base ${
+                      className={`font-black text-xs sm:text-base ${
                         idx === 0 || idx === 3 ? 'text-amber-700' : 'text-stone-900'
                       }`}
                     >
                       {stat.title}
                     </div>
-                    <div className="text-xs text-stone-600 mt-0.5">{stat.sub}</div>
+                    <div className="text-[11px] sm:text-xs text-stone-600 mt-0.5">{stat.sub}</div>
                   </div>
                 ))}
               </div>
@@ -2808,7 +3129,7 @@ Instructions:
 
             <div className="lg:col-span-5">
               <div className="rounded-3xl overflow-hidden border border-stone-300 shadow-xl bg-[#FDFCF9]">
-                <div className="relative h-64 sm:h-72 overflow-hidden">
+                <div className="relative h-56 sm:h-72 overflow-hidden">
                   <ProjectPhoto
                     imageUrl={PROJECT_MEDIA.gate}
                     title={t.shopName}
@@ -2819,7 +3140,7 @@ Instructions:
                     <span className="px-3 py-1 rounded-xl bg-white/95 backdrop-blur-md border border-stone-300 text-amber-800 text-xs font-bold shadow-sm">
                       {t.hero.checklistTitle}
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-stone-900/90 backdrop-blur-md text-white font-mono text-xs font-bold border border-stone-700">
+                    <span className="px-2.5 py-1 rounded-lg bg-stone-900/90 backdrop-blur-md text-white font-mono text-xs font-bold border border-stone-700 shrink-0">
                       {t.hero.shopTag}
                     </span>
                   </div>
@@ -2827,7 +3148,7 @@ Instructions:
                     <div className="text-xs font-mono text-amber-300 font-bold">
                       {t.hero.diagramTop}
                     </div>
-                    <div className="text-sm font-extrabold text-white mt-0.5">
+                    <div className="text-xs sm:text-sm font-extrabold text-white mt-0.5">
                       Tata Structura MS • Jindal SS 304 • ESAB Weld
                     </div>
                   </div>
@@ -2845,20 +3166,21 @@ Instructions:
                     ))}
                   </ul>
 
-                  <div className="grid grid-cols-2 gap-3 pt-1">
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3 pt-1">
                     <a
                       href={`tel:${WORKSHOP_CONFIG.phoneRaw}`}
                       onClick={(e) => triggerSmartCall(e)}
-                      className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-sm shadow-sm transition-colors"
+                      className="flex items-center justify-center gap-1.5 sm:gap-2 py-3 px-3 sm:px-4 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs sm:text-sm shadow-sm transition-colors"
                     >
                       <Phone className="w-4 h-4 text-amber-400 shrink-0" />
-                      <span>{t.hero.callWorkshop}</span>
+                      <span className="truncate">{t.hero.callWorkshop}</span>
                     </a>
                     <button
+                      type="button"
                       onClick={() => scrollToSection('quote')}
-                      className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-sm shadow-sm transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 sm:gap-2 py-3 px-3 sm:px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
                     >
-                      <span>{t.hero.getQuote}</span>
+                      <span className="truncate">{t.hero.getQuote}</span>
                       <ArrowRight className="w-4 h-4 shrink-0" />
                     </button>
                   </div>
@@ -2891,9 +3213,9 @@ Instructions:
       </section>
 
       {/* Core Welding & Fabrication Services Section */}
-      <section id="services" className="py-16 sm:py-24 bg-[#F6F5F0]">
+      <section id="services" className="py-14 sm:py-24 bg-[#F6F5F0]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-12 gap-4">
             <div>
               <span className="text-amber-700 font-mono text-xs sm:text-sm font-bold uppercase tracking-widest">
                 {t.servicesSection.eyebrow}
@@ -2907,11 +3229,11 @@ Instructions:
             </p>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {t.servicesSection.items.map((service, index) => (
               <div
                 key={service.id}
-                className="group bg-[#FDFCF9] hover:bg-white border border-stone-300/90 hover:border-amber-500 rounded-3xl p-6 flex flex-col justify-between transition-all duration-200 shadow-sm hover:shadow-md"
+                className="group bg-[#FDFCF9] hover:bg-white border border-stone-300/90 hover:border-amber-500 rounded-3xl p-5 sm:p-6 flex flex-col justify-between transition-all duration-200 shadow-sm hover:shadow-md"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-4">
@@ -2921,7 +3243,7 @@ Instructions:
                     <span className="font-mono text-xs text-stone-400 font-bold">0{index + 1}</span>
                   </div>
 
-                  <h3 className="text-xl font-extrabold text-stone-900 group-hover:text-amber-700 transition-colors mb-2.5">
+                  <h3 className="text-lg sm:text-xl font-extrabold text-stone-900 group-hover:text-amber-700 transition-colors mb-2.5">
                     {service.title}
                   </h3>
 
@@ -2940,8 +3262,9 @@ Instructions:
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => handleSelectServiceForQuote(service.id)}
-                  className="w-full py-3 px-4 rounded-xl bg-[#ECE9E1] group-hover:bg-stone-900 text-stone-900 group-hover:text-white font-extrabold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="w-full py-3.5 px-4 rounded-xl bg-[#ECE9E1] group-hover:bg-stone-900 text-stone-900 group-hover:text-white font-extrabold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   <span>{t.servicesSection.quoteBtn}</span>
                   <ArrowRight className="w-4 h-4 shrink-0" />
@@ -2953,9 +3276,9 @@ Instructions:
       </section>
 
       {/* Interactive Filterable Project Gallery */}
-      <section id="gallery" className="py-16 sm:py-24 bg-[#ECE9E1] border-y border-stone-300/90">
+      <section id="gallery" className="py-14 sm:py-24 bg-[#ECE9E1] border-y border-stone-300/90">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 sm:mb-10 gap-5">
             <div>
               <span className="text-amber-800 font-mono text-xs sm:text-sm font-bold uppercase tracking-widest">
                 {t.gallerySection.eyebrow}
@@ -2965,12 +3288,13 @@ Instructions:
               </h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 bg-[#FDFCF9] p-1.5 rounded-2xl border border-stone-300 shadow-sm">
+            <div className="flex items-center gap-1.5 overflow-x-auto bg-[#FDFCF9] p-1.5 rounded-2xl border border-stone-300 shadow-sm max-w-full">
               {Object.entries(t.gallerySection.filters).map(([filterKey, filterLabel]) => (
                 <button
                   key={filterKey}
+                  type="button"
                   onClick={() => setActiveFilter(filterKey)}
-                  className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                     activeFilter === filterKey
                       ? 'bg-stone-900 text-white shadow-sm'
                       : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/70'
@@ -2982,14 +3306,14 @@ Instructions:
             </div>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {filteredProjects.map((project) => (
               <div
                 key={project.id}
                 className="group bg-[#FDFCF9] border border-stone-300/90 rounded-3xl overflow-hidden flex flex-col justify-between hover:border-amber-500 transition-all shadow-sm hover:shadow-md"
               >
                 <div>
-                  <div className="relative h-56 border-b border-stone-300 overflow-hidden bg-stone-200">
+                  <div className="relative h-52 sm:h-56 border-b border-stone-300 overflow-hidden bg-stone-200">
                     <ProjectPhoto
                       imageUrl={project.imageUrl || PROJECT_MEDIA[project.artType]}
                       title={project.title}
@@ -3004,7 +3328,7 @@ Instructions:
                     </span>
                   </div>
 
-                  <div className="p-6">
+                  <div className="p-5 sm:p-6">
                     <h3 className="text-lg font-extrabold text-stone-900 mb-2">{project.title}</h3>
                     <div className="space-y-1.5 mb-3">
                       <p className="text-xs font-mono font-semibold text-amber-800">
@@ -3021,15 +3345,16 @@ Instructions:
                   </div>
                 </div>
 
-                <div className="px-6 pb-6 pt-2">
+                <div className="px-5 sm:px-6 pb-5 sm:pb-6 pt-2">
                   <button
+                    type="button"
                     onClick={() =>
                       handleSelectServiceForQuote(
                         project.serviceId,
                         `${t.gallerySection.similarNotePrefix} "${project.title}" (${project.dimensions}).`
                       )
                     }
-                    className="w-full py-2.5 px-4 rounded-xl border border-stone-300 hover:border-stone-900 bg-[#F6F5F0] hover:bg-stone-900 text-stone-900 hover:text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    className="w-full py-3 px-4 rounded-xl border border-stone-300 hover:border-stone-900 bg-[#F6F5F0] hover:bg-stone-900 text-stone-900 hover:text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <span>{t.gallerySection.similarBtn}</span>
                     <ArrowRight className="w-4 h-4 shrink-0" />
@@ -3042,10 +3367,10 @@ Instructions:
       </section>
 
       {/* Materials & Welding Capabilities Section */}
-      <section id="capabilities" className="py-16 sm:py-20 bg-[#F6F5F0]">
+      <section id="capabilities" className="py-14 sm:py-20 bg-[#F6F5F0]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-gradient-to-br from-[#FDFCF9] via-[#F7F5EF] to-[#EAE7DF] border border-stone-300 rounded-3xl p-6 sm:p-10 lg:p-12 shadow-sm">
-            <div className="grid lg:grid-cols-12 gap-10 items-start">
+          <div className="bg-gradient-to-br from-[#FDFCF9] via-[#F7F5EF] to-[#EAE7DF] border border-stone-300 rounded-3xl p-5 sm:p-10 lg:p-12 shadow-sm">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
               <div className="lg:col-span-7 space-y-6">
                 <div>
                   <span className="text-amber-700 font-mono text-xs font-bold uppercase tracking-widest">
@@ -3057,7 +3382,7 @@ Instructions:
                   <p className="text-sm text-stone-600 mt-2">{t.capabilitiesSection.subheading}</p>
                 </div>
 
-                <div className="grid sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {t.capabilitiesSection.metals.map((metal) => (
                     <div
                       key={metal.name}
@@ -3076,7 +3401,7 @@ Instructions:
                 </div>
               </div>
 
-              <div className="lg:col-span-5 bg-white border border-stone-300 rounded-2xl p-6 space-y-5 shadow-sm">
+              <div className="lg:col-span-5 bg-white border border-stone-300 rounded-2xl p-5 sm:p-6 space-y-5 shadow-sm">
                 <div className="flex items-center gap-2.5 border-b border-stone-200 pb-4">
                   <Flame className="w-5 h-5 text-amber-600 shrink-0" />
                   <h3 className="text-lg font-extrabold text-stone-900">
@@ -3112,10 +3437,10 @@ Instructions:
       <section
         id="quote"
         ref={quoteSectionRef}
-        className="py-16 sm:py-24 bg-[#EAE7DF] border-t border-stone-300"
+        className="py-14 sm:py-24 bg-[#EAE7DF] border-t border-stone-300"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-12">
+          <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
             <span className="text-amber-800 font-mono text-xs sm:text-sm font-bold uppercase tracking-widest">
               {t.quoteSection.eyebrow}
             </span>
@@ -3125,23 +3450,25 @@ Instructions:
             <p className="text-stone-600 text-sm sm:text-base mt-3">{t.quoteSection.subheading}</p>
           </div>
 
-          <div className="grid lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-7 bg-[#FDFCF9] border border-stone-300 rounded-3xl p-6 sm:p-8 shadow-md">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+            <div className="lg:col-span-7 bg-[#FDFCF9] border border-stone-300 rounded-3xl p-5 sm:p-8 shadow-md">
               {submittedQuote ? (
-                <div className="space-y-6 py-4">
-                  <div className="flex items-center gap-3 text-emerald-700">
+                <div className="space-y-6 py-2 sm:py-4">
+                  <div className="flex items-start sm:items-center gap-3 text-emerald-700">
                     <div className="w-12 h-12 rounded-full bg-emerald-600/15 border border-emerald-600/30 flex items-center justify-center shrink-0">
                       <CheckCircle2 className="w-7 h-7" />
                     </div>
                     <div>
-                      <h3 className="text-xl font-black text-stone-900">
+                      <h3 className="text-lg sm:text-xl font-black text-stone-900">
                         {t.quoteSection.summary.readyTitle} ({submittedQuote.referenceId})
                       </h3>
-                      <p className="text-sm text-stone-600">{t.quoteSection.summary.readySub}</p>
+                      <p className="text-xs sm:text-sm text-stone-600 mt-0.5">
+                        {t.quoteSection.summary.readySub}
+                      </p>
                     </div>
                   </div>
 
-                  <div className="bg-[#F6F5F0] border border-stone-300 rounded-2xl p-5 space-y-2.5 text-sm">
+                  <div className="bg-[#F6F5F0] border border-stone-300 rounded-2xl p-4 sm:p-5 space-y-2.5 text-sm">
                     <div className="flex justify-between gap-4 border-b border-stone-300/80 pb-2">
                       <span className="text-stone-600">{t.quoteSection.summary.customer}</span>
                       <span className="font-bold text-stone-900 text-right">
@@ -3160,7 +3487,7 @@ Instructions:
                         {submittedQuote.serviceTitle}
                       </span>
                     </div>
-                    <div className="flex justify-between gap-4 border-b border-stone-300/80 pb-2">
+                    <div className="flex justify-between gap-4 pb-1">
                       <span className="text-stone-600">{t.quoteSection.summary.metalTimeline}</span>
                       <span className="text-stone-800 text-right">
                         {submittedQuote.material} • {submittedQuote.urgency}
@@ -3168,7 +3495,7 @@ Instructions:
                     </div>
                   </div>
 
-                  <div className="grid sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <a
                       href={buildWhatsAppUrl(formattedQuoteWhatsAppMessage)}
                       target="_blank"
@@ -3191,6 +3518,7 @@ Instructions:
                       <span>{t.quoteSection.summary.sendEmailBtn}</span>
                     </a>
                     <button
+                      type="button"
                       onClick={() => setSubmittedQuote(null)}
                       className="py-3.5 px-4 rounded-2xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 font-bold text-sm transition-colors cursor-pointer"
                     >
@@ -3199,14 +3527,14 @@ Instructions:
                   </div>
                 </div>
               ) : (
-                <form onSubmit={handleQuoteSubmit} className="space-y-5">
+                <form onSubmit={handleQuoteSubmit} className="space-y-4 sm:space-y-5">
                   {formError && (
                     <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 text-sm font-semibold">
                       {formError}
                     </div>
                   )}
 
-                  <div className="grid sm:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                       <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-2">
                         {t.quoteSection.form.nameLabel}
@@ -3216,7 +3544,7 @@ Instructions:
                         placeholder={t.quoteSection.form.namePlaceholder}
                         value={formData.name}
                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        className="w-full px-3.5 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-sm"
+                        className="w-full px-3.5 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-base sm:text-sm"
                       />
                     </div>
 
@@ -3229,7 +3557,7 @@ Instructions:
                         placeholder={t.quoteSection.form.phonePlaceholder}
                         value={formData.phone}
                         onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                        className="w-full px-3.5 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-sm"
+                        className="w-full px-3.5 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-base sm:text-sm"
                       />
                     </div>
 
@@ -3242,12 +3570,12 @@ Instructions:
                         placeholder={t.quoteSection.form.emailPlaceholder}
                         value={formData.email}
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        className="w-full px-3.5 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-sm"
+                        className="w-full px-3.5 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-base sm:text-sm"
                       />
                     </div>
                   </div>
 
-                  <div className="grid sm:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                       <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-2">
                         {t.quoteSection.form.serviceLabel}
@@ -3255,7 +3583,7 @@ Instructions:
                       <select
                         value={formData.serviceId}
                         onChange={(e) => setFormData({ ...formData, serviceId: e.target.value })}
-                        className="w-full px-3.5 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-sm"
+                        className="w-full px-3.5 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-base sm:text-sm"
                       >
                         {t.servicesSection.items.map((s) => (
                           <option key={s.id} value={s.id}>
@@ -3272,7 +3600,7 @@ Instructions:
                       <select
                         value={formData.material}
                         onChange={(e) => setFormData({ ...formData, material: e.target.value })}
-                        className="w-full px-3.5 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-sm"
+                        className="w-full px-3.5 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-base sm:text-sm"
                       >
                         {t.quoteSection.form.metals.map((metalOption) => (
                           <option key={metalOption} value={metalOption}>
@@ -3289,7 +3617,7 @@ Instructions:
                       <select
                         value={formData.urgency}
                         onChange={(e) => setFormData({ ...formData, urgency: e.target.value })}
-                        className="w-full px-3.5 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-sm"
+                        className="w-full px-3.5 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-base sm:text-sm"
                       >
                         {t.quoteSection.form.urgencies.map((urgencyOption) => (
                           <option key={urgencyOption} value={urgencyOption}>
@@ -3309,15 +3637,20 @@ Instructions:
                       placeholder={t.quoteSection.form.detailsPlaceholder}
                       value={formData.details}
                       onChange={(e) => setFormData({ ...formData, details: e.target.value })}
-                      className="w-full px-4 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-sm"
+                      className="w-full px-4 py-3 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-stone-900 text-base sm:text-sm"
                     />
                   </div>
 
                   <button
                     type="submit"
-                    className="w-full py-4 px-6 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white font-black text-base flex items-center justify-center gap-2.5 shadow-lg shadow-amber-600/20 transition-all cursor-pointer"
+                    disabled={isSubmittingQuote}
+                    className="w-full py-4 px-5 rounded-2xl bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white font-black text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-lg shadow-amber-600/20 transition-all cursor-pointer"
                   >
-                    <Send className="w-5 h-5 shrink-0" />
+                    {isSubmittingQuote ? (
+                      <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+                    ) : (
+                      <Send className="w-5 h-5 shrink-0" />
+                    )}
                     <span>{t.quoteSection.form.submitBtn}</span>
                   </button>
                 </form>
@@ -3325,7 +3658,7 @@ Instructions:
             </div>
 
             <div className="lg:col-span-5 space-y-6">
-              <div className="bg-[#FDFCF9] border border-stone-300 rounded-3xl p-6 sm:p-7 space-y-6 shadow-md">
+              <div className="bg-[#FDFCF9] border border-stone-300 rounded-3xl p-5 sm:p-7 space-y-6 shadow-md">
                 <div>
                   <h3 className="text-xl font-black text-stone-900">
                     {t.quoteSection.contactCard.heading}
@@ -3339,15 +3672,15 @@ Instructions:
                     onClick={(e) => triggerSmartCall(e)}
                     className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#F6F5F0] hover:bg-stone-200/80 border border-stone-300 transition-colors group"
                   >
-                    <div className="flex items-start gap-3.5">
+                    <div className="flex items-start gap-3 min-w-0">
                       <div className="w-10 h-10 rounded-xl bg-amber-600/15 border border-amber-600/30 flex items-center justify-center text-amber-700 shrink-0">
                         <Phone className="w-5 h-5" />
                       </div>
-                      <div>
-                        <div className="text-xs text-stone-500 font-bold uppercase">
+                      <div className="min-w-0">
+                        <div className="text-[11px] text-stone-500 font-bold uppercase">
                           {t.quoteSection.contactCard.lineLabel}
                         </div>
-                        <div className="text-base font-black text-stone-900 group-hover:text-amber-700 transition-colors">
+                        <div className="text-sm sm:text-base font-black text-stone-900 group-hover:text-amber-700 transition-colors truncate">
                           {WORKSHOP_CONFIG.phoneDisplay}
                         </div>
                       </div>
@@ -3363,15 +3696,15 @@ Instructions:
                     rel="noopener noreferrer"
                     className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#F6F5F0] hover:bg-stone-200/80 border border-stone-300 transition-colors group"
                   >
-                    <div className="flex items-start gap-3.5 min-w-0">
+                    <div className="flex items-start gap-3 min-w-0">
                       <div className="w-10 h-10 rounded-xl bg-amber-600/15 border border-amber-600/30 flex items-center justify-center text-amber-700 shrink-0">
                         <Mail className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs text-stone-500 font-bold uppercase">
+                        <div className="text-[11px] text-stone-500 font-bold uppercase">
                           {t.quoteSection.contactCard.emailLabel}
                         </div>
-                        <div className="text-sm font-bold text-stone-900 group-hover:text-amber-700 truncate transition-colors">
+                        <div className="text-xs sm:text-sm font-bold text-stone-900 group-hover:text-amber-700 truncate transition-colors">
                           {WORKSHOP_CONFIG.email}
                         </div>
                       </div>
@@ -3415,11 +3748,11 @@ Instructions:
 
                 <div className="rounded-2xl bg-[#ECE9E1] border border-stone-300 p-4 relative overflow-hidden">
                   <div className="flex items-center justify-between gap-3">
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-xs font-mono text-amber-800 font-bold">
                         {t.quoteSection.contactCard.mapPinLabel}
                       </div>
-                      <div className="text-sm font-extrabold text-stone-900 mt-0.5">
+                      <div className="text-sm font-extrabold text-stone-900 mt-0.5 truncate">
                         {t.shopName}
                       </div>
                       <div className="text-xs text-stone-600">
@@ -3448,7 +3781,7 @@ Instructions:
       {/* Footer */}
       <footer className="bg-stone-900 border-t border-stone-800 py-12 text-sm text-stone-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-10 border-b border-stone-800">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-10 border-b border-stone-800">
             <div className="space-y-3">
               <div className="text-lg font-black tracking-wider text-white">
                 {t.footer.brandTitle}
@@ -3463,6 +3796,7 @@ Instructions:
               <ul className="space-y-2 text-xs">
                 <li>
                   <button
+                    type="button"
                     onClick={() => scrollToSection('services')}
                     className="hover:text-amber-400 transition-colors cursor-pointer"
                   >
@@ -3471,6 +3805,7 @@ Instructions:
                 </li>
                 <li>
                   <button
+                    type="button"
                     onClick={() => scrollToSection('gallery')}
                     className="hover:text-amber-400 transition-colors cursor-pointer"
                   >
@@ -3479,6 +3814,7 @@ Instructions:
                 </li>
                 <li>
                   <button
+                    type="button"
                     onClick={() => scrollToSection('capabilities')}
                     className="hover:text-amber-400 transition-colors cursor-pointer"
                   >
@@ -3487,6 +3823,7 @@ Instructions:
                 </li>
                 <li>
                   <button
+                    type="button"
                     onClick={() => scrollToSection('quote')}
                     className="hover:text-amber-400 transition-colors cursor-pointer"
                   >
@@ -3518,7 +3855,7 @@ Instructions:
                     onClick={(e) => triggerSmartCall(e)}
                     className="font-mono text-white hover:text-amber-400 font-bold inline-flex items-center gap-1.5"
                   >
-                    <Phone className="w-3.5 h-3.5 text-amber-400" />
+                    <Phone className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                     <span>{WORKSHOP_CONFIG.phoneDisplay}</span>
                   </a>
                 </li>
@@ -3527,9 +3864,9 @@ Instructions:
                     href={buildEmailUrl(`Inquiry - ${t.shopName}`, t.hero.whatsappGreeting)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-mono text-stone-200 hover:text-amber-400 inline-flex items-center gap-1.5"
+                    className="font-mono text-stone-200 hover:text-amber-400 inline-flex items-center gap-1.5 break-all"
                   >
-                    <Mail className="w-3.5 h-3.5 text-amber-400" />
+                    <Mail className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                     <span>{WORKSHOP_CONFIG.email}</span>
                   </a>
                 </li>
@@ -3539,7 +3876,7 @@ Instructions:
             </div>
           </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-400">
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-400 text-center sm:text-left">
             <div>
               © {new Date().getFullYear()} {t.shopName}. {t.footer.rights}
             </div>
@@ -3564,6 +3901,7 @@ Instructions:
           </a>
 
           <button
+            type="button"
             onClick={() => scrollToSection('services')}
             className="flex flex-col items-center justify-center py-1.5 text-stone-600 hover:text-amber-700 cursor-pointer"
           >
@@ -3572,6 +3910,7 @@ Instructions:
           </button>
 
           <button
+            type="button"
             onClick={() => scrollToSection('quote')}
             className="flex flex-col items-center justify-center -mt-4 cursor-pointer"
           >
@@ -3582,6 +3921,7 @@ Instructions:
           </button>
 
           <button
+            type="button"
             onClick={() => setAssistantOpen((prev) => !prev)}
             className="flex flex-col items-center justify-center py-1.5 text-stone-800 hover:text-amber-700 cursor-pointer"
           >
@@ -3605,24 +3945,25 @@ Instructions:
       {assistantOpen && (
         <div className="fixed bottom-20 sm:bottom-20 right-3 left-3 sm:left-auto sm:right-5 sm:w-[400px] z-50 bg-[#FDFCF9] border border-stone-300 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh]">
           <div className="bg-stone-900 text-white px-4 py-3.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400 shrink-0">
                 <Bot className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="text-sm font-black flex items-center gap-1.5">
-                  <span>Welding Help Assistant</span>
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="truncate">Welding Help Assistant</span>
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 </div>
-                <div className="text-[11px] text-stone-300">
+                <div className="text-[11px] text-stone-300 truncate">
                   Yaseen Engineering • Services &amp; Material Guide
                 </div>
               </div>
             </div>
             <button
+              type="button"
               onClick={() => setAssistantOpen(false)}
               aria-label="Close Assistant"
-              className="p-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white cursor-pointer"
+              className="p-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -3668,7 +4009,7 @@ Instructions:
                   key={chip}
                   type="button"
                   onClick={() => handleAskAssistant(chip)}
-                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-600 hover:text-white border border-stone-300 text-[11px] font-bold text-stone-800 whitespace-nowrap transition-colors cursor-pointer shrink-0"
+                  className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-600 hover:text-white border border-stone-300 text-[11px] font-bold text-stone-800 whitespace-nowrap transition-colors cursor-pointer shrink-0"
                 >
                   {chip}
                 </button>
@@ -3688,7 +4029,7 @@ Instructions:
               placeholder="Ask about gates, grills, trusses, repairs..."
               value={assistantInput}
               onChange={(e) => setAssistantInput(e.target.value)}
-              className="flex-1 px-3 py-2 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-xs sm:text-sm text-stone-900"
+              className="flex-1 px-3 py-2 rounded-xl bg-white border border-stone-300 focus:border-amber-600 focus:outline-none text-base sm:text-sm text-stone-900"
             />
             <button
               type="submit"
@@ -3747,7 +4088,7 @@ Instructions:
           onClick={() => setContactActionModal(null)}
         >
           <div
-            className="bg-[#FDFCF9] border border-stone-300 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5"
+            className="bg-[#FDFCF9] border border-stone-300 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -3765,7 +4106,7 @@ Instructions:
               <button
                 type="button"
                 onClick={() => setContactActionModal(null)}
-                className="p-1.5 rounded-xl bg-stone-200/80 hover:bg-stone-300 text-stone-700 cursor-pointer"
+                className="p-2 rounded-xl bg-stone-200/80 hover:bg-stone-300 text-stone-700 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3777,14 +4118,14 @@ Instructions:
                   <div className="text-[11px] font-bold uppercase text-stone-500">
                     Workshop Phone Number
                   </div>
-                  <div className="text-xl font-mono font-black text-stone-900 mt-0.5">
+                  <div className="text-lg sm:text-xl font-mono font-black text-stone-900 mt-0.5">
                     {WORKSHOP_CONFIG.phoneDisplay}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => copyTextSafely(WORKSHOP_CONFIG.phoneDisplay, 'phone')}
-                  className="px-3 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-xs font-extrabold text-stone-800 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-xs font-extrabold text-stone-800 inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   {copiedField === 'phone' ? (
                     <>
@@ -3800,7 +4141,7 @@ Instructions:
                 </button>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <a
                   href={buildWhatsAppUrl(
                     `Hi ${t.shopName}, please call me back at your earliest convenience regarding a welding/fabrication inquiry.`
@@ -3809,7 +4150,7 @@ Instructions:
                   rel="noopener noreferrer"
                   className="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm"
                 >
-                  <Phone className="w-4 h-4" />
+                  <Phone className="w-4 h-4 shrink-0" />
                   <span>Request Instant Call Back</span>
                 </a>
                 <button
@@ -3817,7 +4158,7 @@ Instructions:
                   onClick={handleDownloadVCard}
                   className="py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer"
                 >
-                  <UserCheck className="w-4 h-4" />
+                  <UserCheck className="w-4 h-4 shrink-0" />
                   <span>Save to Contacts (.vcf)</span>
                 </button>
               </div>
