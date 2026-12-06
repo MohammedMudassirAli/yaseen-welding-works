@@ -6,6 +6,7 @@ const TOKEN_SECRET =
   process.env.ADMIN_TOKEN_SECRET ||
   crypto.createHash("sha256").update(`yaseen_auth_${DEFAULT_PIN}`).digest("hex");
 
+// Fallback store when KV environment variables are not attached locally
 const globalStore = globalThis.__YASEEN_WORKSHOP_STORE__ || { data: null };
 globalThis.__YASEEN_WORKSHOP_STORE__ = globalStore;
 
@@ -22,7 +23,7 @@ function getInitialData() {
         msRatePerSqFt: 450,
         ssRatePerSqFt: 780,
         unit: "sq.ft",
-        note: "Heavy-duty box/channel frames with primer & anti-rust coat",
+        note: "Heavy-duty box & channel frames with anti-rust primer finish",
       },
       {
         id: "rate-railings",
@@ -44,7 +45,7 @@ function getInitialData() {
         msRatePerSqFt: 340,
         ssRatePerSqFt: 640,
         unit: "sq.ft",
-        note: "Precision-cut square/round bars built for home & shop security",
+        note: "Precision-cut square & round bars built for home & shop security",
       },
       {
         id: "rate-sheds",
@@ -142,7 +143,7 @@ function getInitialData() {
         landmark: "Opposite Madrasa Faiz Ul Uloom, Raichur Road",
         turnaround: "Same-day measurement & workshop fabrication",
         mapsUrl:
-          "https://www.google.com/maps/search/?api=1&query=Raichur+Road+Makthal+Narayanpet+Telangana",
+          "https://www.google.com/maps/search/?api=1&query=Opposite+Madrasa+Faiz+Ul+Uloom+Raichur+Road+Makthal+Narayanpet+Telangana",
         active: true,
       },
       {
@@ -267,7 +268,10 @@ async function readDatabase() {
     rates: Array.isArray(existing.rates) && existing.rates.length ? existing.rates : defaults.rates,
     projects: Array.isArray(existing.projects) ? existing.projects : defaults.projects,
     videos: Array.isArray(existing.videos) ? existing.videos : defaults.videos,
-    locations: Array.isArray(existing.locations) && existing.locations.length ? existing.locations : defaults.locations,
+    locations:
+      Array.isArray(existing.locations) && existing.locations.length
+        ? existing.locations
+        : defaults.locations,
     quotes: Array.isArray(existing.quotes) ? existing.quotes : defaults.quotes,
     updatedAt: existing.updatedAt || new Date().toISOString(),
   };
@@ -453,15 +457,25 @@ export default async function handler(req, res) {
     const db = await readDatabase();
 
     if (req.method === "GET") {
+      // Never expose customer quotes to unauthenticated GET requests
+      const authorized = isAuthorized(req, {});
+      const publicSafeData = authorized
+        ? db
+        : {
+            ...db,
+            quotes: [],
+          };
+
       return res.status(200).json({
         ok: true,
+        storageMode: getKvRestConfig() ? "kv" : "memory",
         business: {
           name: "Yaseen Engineering and Welding Works",
           address: "Opposite Madrasa Faiz Ul Uloom, Raichur Road, Makthal, Narayanpet, Telangana",
           phone: "+91 7386233902",
           email: "yaseenweldingworks@gmail.com",
         },
-        data: db,
+        data: publicSafeData,
       });
     }
 
@@ -522,7 +536,11 @@ export default async function handler(req, res) {
         quotes: [newQuote, ...db.quotes],
       });
 
-      return res.status(201).json({ ok: true, quote: newQuote, data: nextDb });
+      return res.status(201).json({
+        ok: true,
+        quote: newQuote,
+        data: { ...nextDb, quotes: [] },
+      });
     }
 
     if (action === "login") {
@@ -536,12 +554,17 @@ export default async function handler(req, res) {
         authenticated: true,
         token,
         expiresInDays: 7,
+        data: db,
       });
     }
 
     if (action === "verify_session") {
       const valid = isAuthorized(req, body);
-      return res.status(valid ? 200 : 401).json({ ok: valid, authenticated: valid });
+      return res.status(valid ? 200 : 401).json({
+        ok: valid,
+        authenticated: valid,
+        data: valid ? db : undefined,
+      });
     }
 
     if (!isAuthorized(req, body)) {
@@ -551,6 +574,7 @@ export default async function handler(req, res) {
       });
     }
 
+    // --- QUOTES CRUD ---
     if (action === "update_quote_status") {
       const validStatuses = ["New", "In Progress", "Completed"];
       const nextStatus = validStatuses.includes(body.status) ? body.status : "New";
@@ -567,6 +591,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, data: nextDb });
     }
 
+    // --- PHOTOS / PROJECTS CRUD ---
     if (action === "add_project" || action === "create_project") {
       const item = body.project || body.item || body;
       const newProject = {
@@ -631,6 +656,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, data: nextDb });
     }
 
+    // --- VIDEOS CRUD ---
     if (action === "add_video" || action === "create_video") {
       const item = body.video || body.item || body;
       const newVideo = {
@@ -671,6 +697,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, data: nextDb });
     }
 
+    // --- LOCATIONS CRUD ---
     if (action === "add_location" || action === "create_location") {
       const item = body.location || body.item || body;
       const newLoc = {
@@ -715,6 +742,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, data: nextDb });
     }
 
+    // --- RATES CRUD ---
     if (action === "update_rates" || action === "save_rates") {
       const incomingRates = Array.isArray(body.rates) ? body.rates : [];
       const nextRates = incomingRates.map((r, idx) => ({

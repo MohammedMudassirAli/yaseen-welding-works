@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://yaseen-welding-works.vercel.app/sitemap.xml
