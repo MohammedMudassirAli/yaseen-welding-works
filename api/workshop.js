@@ -365,7 +365,7 @@ async function generateAssistantReply(prompt, language = "en", contextData = {})
     "Business: Yaseen Engineering and Welding Works",
     "Address: Opposite Madrasa Faiz Ul Uloom, Raichur Road, Makthal, Narayanpet, Telangana",
     "Phone / WhatsApp: +91 7386233902",
-    "Email: yaseenweldingworks@gmail.com",
+    "Email: yaseenweldingwork@gmail.com",
     "Service Areas: Makthal, Raichur Road, Narayanpet, Mahabubnagar",
     "Materials: Tata Structura MS (Mild Steel), Jindal SS 304 (Stainless Steel), JSW Steel, ESAB welding consumables",
     `Current Rates: ${(contextData.rates || [])
@@ -386,7 +386,7 @@ async function generateAssistantReply(prompt, language = "en", contextData = {})
       `Yaseen Engineering and Welding Works (Opposite Madrasa Faiz Ul Uloom, Raichur Road, Makthal, Narayanpet) ` +
       `offers custom gates, railings, grills, trusses/sheds, and on-site repairs using Tata Structura MS and Jindal SS 304. ` +
       `Typical rates: MS starts around ₹145–₹550/sq.ft and SS 304 around ₹260–₹950/sq.ft depending on design and thickness. ` +
-      `For an exact site quote or urgent call, reach us at +91 7386233902 or yaseenweldingworks@gmail.com.`
+      `For an exact site quote or urgent call, reach us at +91 7386233902 or yaseenweldingwork@gmail.com.`
     );
   }
 
@@ -402,7 +402,7 @@ async function generateAssistantReply(prompt, language = "en", contextData = {})
             `You are the helpful digital assistant for Yaseen Engineering and Welding Works in Makthal, Narayanpet, Telangana. ` +
             `Reply concisely in ${targetLang}, matching the user's language if they write in another supported language (English, Telugu, Hindi, Kannada). ` +
             `Answer questions about fabrication services, Tata Structura MS vs Jindal SS 304 comparisons, pricing estimates, service areas (Makthal, Raichur Road, Narayanpet, Mahabubnagar), and booking quotes. ` +
-            `Always include accurate contact details (+91 7386233902, yaseenweldingworks@gmail.com, Opposite Madrasa Faiz Ul Uloom, Raichur Road, Makthal) when relevant.\n\n${workshopInfo}`,
+            `Always include accurate contact details (+91 7386233902, yaseenweldingwork@gmail.com, Opposite Madrasa Faiz Ul Uloom, Raichur Road, Makthal) when relevant.\n\n${workshopInfo}`,
         },
       ],
     },
@@ -473,7 +473,7 @@ export default async function handler(req, res) {
           name: "Yaseen Engineering and Welding Works",
           address: "Opposite Madrasa Faiz Ul Uloom, Raichur Road, Makthal, Narayanpet, Telangana",
           phone: "+91 7386233902",
-          email: "yaseenweldingworks@gmail.com",
+          email: "yaseenweldingwork@gmail.com",
         },
         data: publicSafeData,
       });
@@ -500,7 +500,7 @@ export default async function handler(req, res) {
         return res.status(200).json({
           ok: true,
           reply:
-            "Assistant is currently in offline mode. For gates, railings, grills, sheds, or mobile welding in Makthal, Narayanpet, and Mahabubnagar using Tata Structura MS or Jindal SS 304, call or WhatsApp +91 7386233902 or email yaseenweldingworks@gmail.com.",
+            "Assistant is currently in offline mode. For gates, railings, grills, sheds, or mobile welding in Makthal, Narayanpet, and Mahabubnagar using Tata Structura MS or Jindal SS 304, call or WhatsApp +91 7386233902 or email yaseenweldingwork@gmail.com.",
           fallback: true,
           detail: err.message,
         });

@@ -32,7 +32,7 @@ const BUSINESS = {
   phoneDisplay: "+91 7386233902",
   phoneHref: "tel:+917386233902",
   whatsappHref: "https://wa.me/917386233902",
-  email: "yaseenweldingworks@gmail.com",
+  email: "yaseenweldingwork@gmail.com",
   mapsQueryUrl:
     "https://www.google.com/maps/search/?api=1&query=Opposite+Madrasa+Faiz+Ul+Uloom+Raichur+Road+Makthal+Narayanpet+Telangana",
 };
@@ -679,7 +679,7 @@ export default function WeldingWorkshop() {
         ...prev,
         {
           role: "assistant",
-          text: "Unable to reach assistant right now. Call +91 7386233902 or email yaseenweldingworks@gmail.com.",
+          text: "Unable to reach assistant right now. Call +91 7386233902 or email yaseenweldingwork@gmail.com.",
         },
       ]);
     } finally {
