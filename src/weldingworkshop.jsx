@@ -334,6 +334,120 @@ async function fileToCompressedDataUrl(file, maxWidth = 960, quality = 0.74) {
     reader.readAsDataURL(file);
   });
 }
+function SeoFaqAndServiceAreas() {
+  const [openIndex, setOpenIndex] = useState(0);
+
+  const serviceAreas = [
+    "Makthal",
+    "Raichur Road",
+    "Narayanpet",
+    "Maganoor",
+    "Utkoor",
+    "Krishna",
+    "Jaklair",
+    "Marikal",
+    "Mahabubnagar",
+  ];
+
+  const faqs = [
+    {
+      q: "Where is Yaseen Engineering and Welding Works located in Makthal?",
+      a: "Our workshop is located Opposite Madrasa Faiz Ul Uloom, Raichur Road, Makthal, Narayanpet District, Telangana (509208). Call or WhatsApp +91 7386233902 to schedule a workshop visit or on-site consultation.",
+    },
+    {
+      q: "What welding and metal fabrication works do you handle?",
+      a: "We specialize in heavy MS iron main gates, motorized and manual sliding gates, SS 304 stainless steel balcony and staircase railings, commercial rolling shutters, window safety grills, compound gates, and structural roofing sheds.",
+    },
+    {
+      q: "Do you provide free site measurement and installation across Narayanpet district?",
+      a: "Yes — we cover Makthal, Narayanpet, Maganoor, Utkoor, Krishna, Jaklair, and surrounding towns with full site measurement, fabrication, anti-rust primer coating, and on-site installation.",
+    },
+    {
+      q: "How can I get an accurate quotation for my gate, railing, or shutter?",
+      a: "Check our live rate card above or tap WhatsApp Quote with your approximate width, height, and preferred material (MS Iron or SS 304) for a same-day estimate.",
+    },
+  ];
+
+  return (
+    <section
+      id="faq-service-areas"
+      aria-labelledby="seo-faq-heading"
+      className="max-w-6xl mx-auto px-4 py-12 border-t border-slate-800/70"
+    >
+      <div className="grid md:grid-cols-2 gap-8 items-start">
+        {/* Left: Local Service Coverage */}
+        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6">
+          <span className="text-xs font-semibold uppercase tracking-wider text-amber-400">
+            Local Fabrication Coverage
+          </span>
+          <h2
+            id="seo-faq-heading"
+            className="text-2xl font-bold text-white mt-1"
+          >
+            Trusted Welding &amp; Metal Fabrication in Makthal &amp; Narayanpet
+          </h2>
+          <p className="text-slate-300 text-sm leading-relaxed mt-3">
+            Serving homeowners, builders, shops, and agricultural godowns from{" "}
+            <strong className="text-white">
+              Opposite Madrasa Faiz Ul Uloom, Raichur Road, Makthal
+            </strong>
+            . Every MS gate, SS 304 railing, and rolling shutter is precision-welded
+            for long-term strength and clean finishing.
+          </p>
+
+          <div className="mt-5">
+            <p className="text-xs font-medium text-slate-400 mb-2">
+              Areas We Serve with On-Site Measurement &amp; Installation:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {serviceAreas.map((area) => (
+                <span
+                  key={area}
+                  className="px-3 py-1 text-xs font-medium rounded-full bg-slate-800 text-amber-300 border border-slate-700"
+                >
+                  {area}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Expandable Local SEO FAQs */}
+        <div className="space-y-3">
+          <h3 className="text-lg font-semibold text-white mb-2">
+            Frequently Asked Questions
+          </h3>
+          {faqs.map((item, idx) => {
+            const isOpen = openIndex === idx;
+            return (
+              <div
+                key={item.q}
+                className="bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden"
+              >
+                <button
+                  type="button"
+                  onClick={() => setOpenIndex(isOpen ? -1 : idx)}
+                  aria-expanded={isOpen}
+                  className="w-full flex items-center justify-between gap-3 text-left px-4 py-3.5 text-sm font-semibold text-white hover:bg-slate-800/60 transition"
+                >
+                  <span>{item.q}</span>
+                  <span className="text-amber-400 text-lg leading-none">
+                    {isOpen ? "−" : "+"}
+                  </span>
+                </button>
+                {isOpen && (
+                  <p className="px-4 pb-4 text-sm text-slate-300 leading-relaxed">
+                    {item.a}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function WeldingWorkshop() {
   const [lang, setLang] = useState("en");
@@ -1999,6 +2113,7 @@ export default function WeldingWorkshop() {
           </div>
         </section>
       </main>
+      <SeoFaqAndServiceAreas />
 
       {/* Public Footer with SEO Keywords & Hidden 5-Tap Owner Trigger */}
       <footer className="mx-auto max-w-6xl px-4 pt-6 pb-8 border-t border-[#D8D3C7] text-xs text-[#5C584F]">
